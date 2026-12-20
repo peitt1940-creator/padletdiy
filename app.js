@@ -315,6 +315,7 @@ function renderBoard() {
   h += '</main>' + (canPost() && b.layout !== 'columns' ? '<button class="fab" data-act="new" data-sec="" aria-label="新增貼文">' + ic('plus') + '</button>' : '') + '</div>';
   root.innerHTML = h;
   layoutMasonry();
+  watchMasonry();
   loadThumbs();
 }
 
@@ -334,14 +335,21 @@ function layoutMasonry() {
   });
   box.dataset.n = cols.length;
 }
-let resizeT = null;
-window.addEventListener('resize', () => {
-  clearTimeout(resizeT);
-  resizeT = setTimeout(() => {
-    const box = $('#mas'); if (!box || S.view !== 'board') return;
+let masObserver = null;
+function watchMasonry() {
+  const box = $('#mas');
+  if (masObserver) { masObserver.disconnect(); masObserver = null; }
+  if (!box || typeof ResizeObserver === 'undefined') return;
+  masObserver = new ResizeObserver(() => {
     const n = Math.max(1, Math.floor((box.clientWidth + 18) / 308));
-    if (String(Math.min(n, $$('#mas article.card').length)) !== box.dataset.n) layoutMasonry();
-  }, 200);
+    if (String(Math.min(n, Math.max(1, $$('#mas article.card').length))) !== box.dataset.n) layoutMasonry();
+  });
+  masObserver.observe(box);
+}
+window.addEventListener('resize', () => {
+  const box = $('#mas'); if (!box || S.view !== 'board') return;
+  const n = Math.max(1, Math.floor((box.clientWidth + 18) / 308));
+  if (String(Math.min(n, Math.max(1, $$('#mas article.card').length))) !== box.dataset.n) layoutMasonry();
 });
 
 function statusPills(x) {
