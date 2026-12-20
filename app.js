@@ -96,6 +96,9 @@ function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
 function pathOf(u) { try { const x = new URL(u); const s = decodeURIComponent(x.pathname + x.search); return s === '/' ? '開啟網站' : s.slice(0, 80); } catch (e) { return ''; } }
 function linkCard(u) {
+  const list = String(u || '').split('\n').map(x => x.trim()).filter(Boolean);
+  if (list.length > 1) return list.map(linkCard).join('');
+  u = list[0] || '';
   if (!safeUrl(u)) return '';
   return '<a class="linkcard" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><span class="lk">' + ic('link') + '</span><span class="lt"><div class="lh">' + esc(hostOf(u)) + '</div><div class="lp">' + esc(pathOf(u) || u) + '</div></span></a>';
 }
@@ -324,7 +327,18 @@ function askPass(id, msg) {
 }
 
 function canPost() { const d = S.data; return d.teacher || (!d.board.features.locked && d.board.features.studentPost); }
-function layoutName(k) { return ({ wall: '牆面', columns: '分欄', stream: '串流' })[k] || k; }
+function layoutName(k) { return ({ wall: '牆面', columns: '分欄', rows: '分列', stream: '串流' })[k] || k; }
+function hasSec(k) { return k === 'columns' || k === 'rows'; }
+const POST_COLORS = [['', '白色'], ['red', '紅'], ['orange', '橘'], ['yellow', '黃'], ['green', '綠'], ['teal', '青'], ['blue', '藍'], ['purple', '紫'], ['pink', '粉紅']];
+function swatches(cur, act, id) {
+  return '<div class="swatches">' + POST_COLORS.map(c => '<button type="button" class="sw' + (c[0] === (cur || '') ? ' on' : '') + '" data-pc="' + c[0] + '"' + (act ? ' data-act="' + act + '" data-id="' + esc(id) + '"' : '') + ' title="' + c[1] + '" aria-label="' + c[1] + '"></button>').join('') + '</div>';
+}
+function galleryHtml(p) {
+  const im = p.images && p.images.length ? p.images : (p.thumb ? [{ thumb: p.thumb, image: p.image }] : []);
+  if (!im.length) return '';
+  if (im.length === 1) return '<img class="media" alt="貼文圖片" data-thumb="' + esc(im[0].thumb) + '" data-full="' + esc(im[0].image) + '">';
+  return '<div class="gallery n' + Math.min(im.length, 6) + '">' + im.map((x, i) => '<img class="gimg' + (i === 0 ? ' big' : '') + '" alt="貼文圖片 ' + (i + 1) + '" data-thumb="' + esc(x.thumb) + '" data-full="' + esc(x.image) + '">').join('') + '</div>';
+}
 
 function renderBoard() {
   const d = S.data, b = d.board, T = d.teacher;
@@ -340,24 +354,25 @@ function renderBoard() {
       '<button class="btn sm' + (b.features.locked ? ' primary' : '') + '" data-act="lock" data-v="' + (b.features.locked ? '0' : '1') + '">' + ic(b.features.locked ? 'play' : 'pause') + (b.features.locked ? '恢復' : '暫停') + '</button>' +
       '<button class="btn sm" data-act="newcanvas">' + ic('brush') + '開畫布</button>' +
       '<button class="btn sm" data-act="proj">' + ic('screen') + '投影</button>' +
+      '<button class="btn sm" data-act="sort">' + ic('move') + '排序</button>' +
       '<button class="btn sm" data-act="csv">' + ic('download') + 'CSV</button><button class="btn sm" data-act="settings">' + ic('gear') + '設定</button>' : '') +
     '<button class="btn sm" data-act="back">' + ic('back') + (T ? '儀表板' : '版面列表') + '</button></div></div>';
   if (!T && b.features.locked) h += '<div class="locked-bar">' + ic('lock') + (b.closed ? '這個版面已經過了關閉時間，現在只能看。' : '老師暫停了這個版面，現在只能看。') + '</div>';
   if (T && b.features.locked) h += '<div class="locked-bar">' + ic('pause') + '已暫停：學生只能看，不能發文、留言、畫畫。原本的內容都還在。</div>';
-  if (b.layout === 'columns') {
+  if (hasSec(b.layout)) {
     const secs = b.sections.length ? b.sections : [''];
-    h += '<div class="cols">' + secs.map(s => {
+    h += '<div class="' + (b.layout === 'rows' ? 'rowsec' : 'cols') + '">' + secs.map(s => {
       const list = d.posts.filter(p => p.section === s || (s === secs[0] && secs.indexOf(p.section) < 0));
       return '<div class="col"><div class="col-h"><span>' + esc(s || '貼文') + '</span><span class="n">' + list.length + '</span><span class="sp"></span>' +
         (canPost() ? '<button class="btn icon ghost" data-act="new" data-sec="' + esc(s) + '" aria-label="在這欄新增">' + ic('plus') + '</button>' : '') + '</div>' +
-        (list.length ? list.map(cardHtml).join('') : '<div class="empty" style="padding:24px 6px">還沒有貼文</div>') + '</div>';
+        '<div class="col-b">' + (list.length ? list.map(cardHtml).join('') : '<div class="empty" style="padding:24px 6px">還沒有貼文</div>') + '</div></div>';
     }).join('') + '</div>';
   } else if (d.posts.length) {
     h += b.layout === 'stream' ? '<div class="stream">' + d.posts.map(cardHtml).join('') + '</div>' : '<div class="masonry" id="mas">' + d.posts.map(cardHtml).join('') + '</div>';
   } else {
     h += '<div class="empty"><span class="big">' + esc(b.icon) + '</span>還沒有貼文' + (canPost() ? '，按右下角的＋開始吧！' : '') + '</div>';
   }
-  h += '</main>' + (canPost() && b.layout !== 'columns' ? '<button class="fab" data-act="new" data-sec="" aria-label="新增貼文">' + ic('plus') + '</button>' : '') + '</div>';
+  h += '</main>' + (canPost() && !hasSec(b.layout) ? '<button class="fab" data-act="new" data-sec="" aria-label="新增貼文">' + ic('plus') + '</button>' : '') + '</div>';
   root.innerHTML = h;
   layoutMasonry();
   watchMasonry();
@@ -406,12 +421,12 @@ function authorName(a) { return esc(a.name) + (a.kind === 'me' ? '<span class="p
 
 function cardHtml(p) {
   const d = S.data, f = d.board.features, T = d.teacher;
-  const cls = 'card' + (p.pinned ? ' pinned' : '') + (p.status === '待審核' ? ' pending' : '') + (p.status === '隱藏' ? ' hid' : '');
+  const cls = 'card' + (p.color ? ' pc-' + p.color : '') + (p.pinned ? ' pinned' : '') + (p.status === '待審核' ? ' pending' : '') + (p.status === '隱藏' ? ' hid' : '');
   let h = '<article class="' + cls + '" data-post="' + esc(p.id) + '" data-i="' + S.data.posts.indexOf(p) + '">';
-  if (p.thumb) h += '<img class="media" alt="貼文圖片" data-thumb="' + esc(p.thumb) + '" data-full="' + esc(p.image) + '">';
+  h += galleryHtml(p);
   h += '<div class="cbody"><div class="who">' + avatar(p.author.name, p.author.kind) + '<div><div class="nm">' + authorName(p.author) + '</div><div class="tm">' + relTime(p.time) + '</div></div><span class="sp"></span>' +
-    (p.pinned ? '<span class="pill accent">' + ic('pin') + '置頂</span>' : '') + (T ? postMenu(p) : '') + '</div>' +
-    (p.title ? '<h3>' + esc(p.title) + '</h3>' : '') + (p.body ? '<div class="txt">' + esc(p.body) + '</div>' : '') + linkCard(p.link) +
+    (p.pinned ? '<span class="pill accent">' + ic('pin') + '置頂</span>' : '') + (T ? postMenu(p) : (p.mine && !f.locked ? myMenu(p) : '')) + '</div>' +
+    (p.title ? '<h3>' + esc(p.title) + '</h3>' : '') + (p.body ? '<div class="txt">' + esc(p.body) + '</div>' : '') + linkCard((p.links && p.links.length ? p.links : [p.link]).join('\n')) +
     (p.canvas ? canvasCardHtml(p.canvas) : '') + feedbackHtml(p.feedback) +
     ((p.status !== '顯示') ? '<div class="badges">' + statusPills(p) + '</div>' : '') + '</div>';
   h += '<div class="cfoot">';
@@ -432,16 +447,22 @@ function cardHtml(p) {
 }
 
 function postMenu(p) {
-  const secs = S.data.board.layout === 'columns' ? S.data.board.sections : [];
+  const secs = hasSec(S.data.board.layout) ? S.data.board.sections : [];
   return '<div class="menu-wrap"><button class="btn icon ghost" data-act="menu" aria-label="管理這則貼文">' + ic('more') + '</button><div class="menu hidden">' +
+    '<div class="lbl">貼文顏色</div>' + swatches(p.color, 'pcolor', p.id) + '<hr>' +
     '<button data-act="fb" data-id="' + esc(p.id) + '">' + ic('star') + '老師回饋</button>' +
     (p.canvas ? '<button data-act="assign" data-id="' + esc(p.canvas.id) + '">' + ic('users') + '改指派的學生</button>' : '') +
     '<button data-act="pin" data-id="' + esc(p.id) + '" data-v="' + (p.pinned ? '0' : '1') + '">' + ic('pin') + (p.pinned ? '取消置頂' : '置頂') + '</button>' +
     (p.status === '待審核' ? '<button data-act="status" data-kind="post" data-id="' + esc(p.id) + '" data-s="顯示">' + ic('check') + '核准</button>' : '') +
     (p.status === '隱藏' ? '<button data-act="status" data-kind="post" data-id="' + esc(p.id) + '" data-s="顯示">' + ic('eye') + '恢復顯示</button>'
       : '<button data-act="status" data-kind="post" data-id="' + esc(p.id) + '" data-s="隱藏">' + ic('eyeoff') + '先隱藏</button>') +
-    (secs.length > 1 ? '<hr><div class="lbl">移到哪一欄</div>' + secs.filter(s => s !== p.section).map(s => '<button data-act="move" data-id="' + esc(p.id) + '" data-sec="' + esc(s) + '">' + ic('move') + esc(s) + '</button>').join('') : '') +
+    (secs.length > 1 ? '<hr><div class="lbl">移到哪一' + (S.data.board.layout === 'rows' ? '列' : '欄') + '</div>' + secs.filter(s => s !== p.section).map(s => '<button data-act="move" data-id="' + esc(p.id) + '" data-sec="' + esc(s) + '">' + ic('move') + esc(s) + '</button>').join('') : '') +
     '<hr><button class="danger" data-act="remove" data-kind="post" data-id="' + esc(p.id) + '">' + ic('trash') + '移除貼文和附件</button></div></div>';
+}
+
+function myMenu(p) {
+  return '<div class="menu-wrap"><button class="btn icon ghost" data-act="menu" aria-label="我的貼文">' + ic('more') + '</button><div class="menu hidden">' +
+    '<div class="lbl">貼文顏色</div>' + swatches(p.color, 'pcolor', p.id) + '</div></div>';
 }
 
 function commentHtml(c) {
@@ -502,6 +523,8 @@ root.addEventListener('click', async e => {
   if (act === 'lock') return teacherAct('setLocked', { boardId: d.board.id, locked: a.dataset.v === '1' }, a.dataset.v === '1' ? '已暫停，學生只能看' : '已恢復，學生可以發文和留言');
   if (act === 'newcanvas') return newCanvases();
   if (act === 'proj') return openProjector();
+  if (act === 'sort') return openSorter();
+  if (act === 'pcolor') return teacherAct('setPostColor', { postId: id, color: a.dataset.pc, pass: pass }, '已換顏色');
   if (act === 'canvas') return openCanvas(id);
   if (act === 'assign') return assignCanvas(id);
   if (act === 'fb') return editFeedback(id);
@@ -582,34 +605,103 @@ async function showFull(id) {
 
 function composer(section) {
   const d = S.data, f = d.board.features, T = d.teacher;
-  const secs = d.board.layout === 'columns' ? d.board.sections : [];
-  let image = null;
+  const secs = hasSec(d.board.layout) ? d.board.sections : [];
+  const MAXI = 6, MAXL = 5;
+  const images = [];
+  let color = '';
+  const word = d.board.layout === 'rows' ? '列' : '欄';
   const o = dialog('<div class="dh"><h2>新增貼文</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
-    (secs.length ? '<div class="field"><label>放在哪一欄</label><div class="seg" id="cpSec">' + secs.map(s => '<button data-s="' + esc(s) + '" class="' + (s === (section || secs[0]) ? 'on' : '') + '">' + esc(s) + '</button>').join('') + '</div></div>' : '') +
+    (secs.length ? '<div class="field"><label>放在哪一' + word + '</label><div class="seg" id="cpSec">' + secs.map(s => '<button data-s="' + esc(s) + '" class="' + (s === (section || secs[0]) ? 'on' : '') + '">' + esc(s) + '</button>').join('') + '</div></div>' : '') +
     '<div class="field"><input class="inp" id="cpTitle" maxlength="60" placeholder="標題" style="font-weight:700;font-size:17px"></div>' +
     '<div class="field"><textarea class="inp" id="cpBody" maxlength="1000" rows="5" placeholder="想說什麼？"></textarea></div>' +
-    ((f.allowImage || T) ? '<div class="field"><label class="drop" id="cpDrop">' + ic('image') + '<span>點這裡選一張圖片（可不選）</span><input type="file" id="cpImg" accept="image/*" class="hidden"></label></div>' : '') +
-    ((f.allowLink || T) ? '<div class="field"><input class="inp" id="cpLink" type="url" placeholder="連結 https://…（可不填）"></div>' : '') +
+    ((f.allowImage || T) ? '<div class="field"><div class="pics" id="cpPics"></div><label class="drop" id="cpDrop">' + ic('image') + '<span>選圖片（可一次選多張，最多 ' + MAXI + ' 張）</span><input type="file" id="cpImg" accept="image/*" multiple class="hidden"></label></div>' : '') +
+    ((f.allowLink || T) ? '<div class="field" id="cpLinks"><input class="inp lnk" type="url" placeholder="連結 https://…（可不填）"></div><button type="button" class="btn sm ghost" id="cpMoreLink">' + ic('plus') + '再加一個連結</button>' : '') +
+    '<div class="field" style="margin-top:12px"><label>貼文顏色</label><div id="cpColor">' + swatches('', '', '') + '</div></div>' +
+    '<div class="upbar hidden" id="cpProg"><i></i><span></span></div>' +
     '</div><div class="df"><button class="btn" data-x>取消</button><button class="btn primary" id="cpGo">' + ic('send') + '貼上去</button></div>');
   $$('[data-x]', o).forEach(b => b.onclick = closeDialog);
   $$('#cpSec button', o).forEach(b => b.onclick = () => $$('#cpSec button', o).forEach(x => x.classList.toggle('on', x === b)));
+  $$('#cpColor .sw', o).forEach(b => b.onclick = () => { color = b.dataset.pc; $$('#cpColor .sw', o).forEach(x => x.classList.toggle('on', x === b)); });
+  const drawPics = () => {
+    const box = $('#cpPics', o); if (!box) return;
+    box.innerHTML = images.map((im, i) => '<div class="pic"><img src="data:image/jpeg;base64,' + im.thumb + '" alt="預覽 ' + (i + 1) + '"><button type="button" data-drop="' + i + '" aria-label="拿掉這張">' + ic('x') + '</button></div>').join('');
+    $$('[data-drop]', box).forEach(b => b.onclick = () => { images.splice(Number(b.dataset.drop), 1); drawPics(); });
+    $('#cpDrop', o).classList.toggle('hidden', images.length >= MAXI);
+  };
   const fi = $('#cpImg', o);
   if (fi) fi.onchange = async () => {
-    try { image = await readImage(fi.files[0]); $('#cpDrop span', o).innerHTML = image ? '<img src="data:image/jpeg;base64,' + image.thumb + '" alt="預覽">' : '點這裡選一張圖片（可不選）'; }
-    catch (err) { toast(err.message, true); image = null; }
+    const files = Array.from(fi.files || []);
+    if (images.length + files.length > MAXI) toast('一則貼文最多 ' + MAXI + ' 張，多的先不放。', true);
+    for (const file of files.slice(0, MAXI - images.length)) {
+      try { images.push(await readImage(file)); drawPics(); } catch (err) { toast(err.message, true); }
+    }
+    fi.value = '';
   };
+  const more = $('#cpMoreLink', o);
+  if (more) more.onclick = () => {
+    const n = $$('#cpLinks .lnk', o).length;
+    if (n >= MAXL) return toast('一則貼文最多 ' + MAXL + ' 個連結', true);
+    const inp = document.createElement('input'); inp.className = 'inp lnk'; inp.type = 'url'; inp.placeholder = '連結 https://…';
+    $('#cpLinks', o).appendChild(inp); inp.focus();
+    if (n + 1 >= MAXL) more.classList.add('hidden');
+  };
+  const prog = (i, n) => { const bar = $('#cpProg', o); if (!bar) return; bar.classList.remove('hidden'); $('i', bar).style.width = Math.round(i / n * 100) + '%'; $('span', bar).textContent = '上傳圖片 ' + i + ' / ' + n; };
   $('#cpGo', o).onclick = async ev => {
     const btn = ev.currentTarget; btn.disabled = true;
     const on = $('#cpSec button.on', o);
+    const links = $$('#cpLinks .lnk', o).map(x => x.value.trim()).filter(Boolean);
+    const pass = S.passes[d.board.id] || '';
+    let r;
     try {
-      const r = await call('createPost', {
-        boardId: d.board.id, pass: S.passes[d.board.id] || '', section: on ? on.dataset.s : '',
-        title: $('#cpTitle', o).value, body: $('#cpBody', o).value, link: $('#cpLink', o) ? $('#cpLink', o).value.trim() : '', image: image
+      if (images.length) prog(0, images.length);
+      r = await call('createPost', {
+        boardId: d.board.id, pass: pass, section: on ? on.dataset.s : '',
+        title: $('#cpTitle', o).value, body: $('#cpBody', o).value, links: links, color: color, image: images[0] || null
       });
-      closeDialog(); toast(r.pending ? '送出了！老師核准後同學就看得到。' : '貼文送出了！'); await reloadNow();
-    } catch (err) { toast(err.message, true); btn.disabled = false; }
+    } catch (err) { toast(err.message, true); btn.disabled = false; return; }
+    let failed = 0;
+    for (let i = 1; i < images.length; i++) {
+      prog(i, images.length);
+      try { await call('addPostImage', { postId: r.id, image: images[i], pass: pass }); } catch (err) { failed++; }
+    }
+    if (images.length) prog(images.length, images.length);
+    closeDialog();
+    toast(failed ? '貼文送出了，但有 ' + failed + ' 張圖沒傳上去，可以再補。' : (r.pending ? '送出了！老師核准後同學就看得到。' : '貼文送出了！'), !!failed);
+    await reloadNow();
   };
   $('#cpTitle', o).focus();
+}
+
+/* ---------- v2.4：老師手動排序 ---------- */
+function openSorter() {
+  const d = S.data, b = d.board;
+  const secs = hasSec(b.layout) && b.sections.length ? b.sections : [''];
+  const word = b.layout === 'rows' ? '列' : '欄';
+  const groups = secs.map(sc => d.posts.filter(p => !p.pinned && (p.section === sc || (sc === secs[0] && secs.indexOf(p.section) < 0))));
+  const pinned = d.posts.filter(p => p.pinned);
+  const label = p => esc(p.title || (p.body || '').slice(0, 24) || (p.images && p.images.length ? '（圖片）' : '（連結）'));
+  const row = p => '<li class="srt" data-id="' + esc(p.id) + '"><span class="grip" aria-hidden="true">⋮⋮</span><span class="st">' + label(p) + '</span><span class="sa">' + esc(p.author.name) + '</span>' +
+    '<button type="button" class="iconbtn" data-up aria-label="往上">▲</button><button type="button" class="iconbtn" data-down aria-label="往下">▼</button></li>';
+  const o = dialog('<div class="dh"><h2>' + ic('move') + ' 排序</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
+    '<p class="sub" style="margin:0 0 10px">按住左邊的 ⋮⋮ 拖曳，或按 ▲▼ 移動。' + (secs.length > 1 ? '可以拖到別的' + word + '。' : '') + '儲存後版面會改成「手動排序」。' + (pinned.length ? '置頂的貼文固定在最前面，不在這裡排。' : '') + '</p>' +
+    secs.map((sc, i) => (secs.length > 1 || sc ? '<div class="sh">' + esc(sc || '貼文') + '</div>' : '') + '<ul class="sortlist" data-sec="' + esc(sc) + '">' + groups[i].map(row).join('') + '</ul>').join('') +
+    '</div><div class="df"><button class="btn" data-x>取消</button><button class="btn primary" id="srtGo">' + ic('check') + '儲存順序</button></div>');
+  $$('[data-x]', o).forEach(x => x.onclick = closeDialog);
+  o.addEventListener('click', e => {
+    const up = e.target.closest('[data-up]'), down = e.target.closest('[data-down]');
+    if (!up && !down) return;
+    const li = e.target.closest('li');
+    if (up && li.previousElementSibling) li.parentNode.insertBefore(li, li.previousElementSibling);
+    if (down && li.nextElementSibling) li.parentNode.insertBefore(li.nextElementSibling, li);
+  });
+  if (window.Sortable) $$('.sortlist', o).forEach(ul => window.Sortable.create(ul, { group: 'posts', handle: '.grip', animation: 150, ghostClass: 'ghost' }));
+  $('#srtGo', o).onclick = async ev => {
+    ev.currentTarget.disabled = true;
+    const order = pinned.map(p => ({ id: p.id, section: p.section }));
+    $$('.sortlist', o).forEach(ul => $$('li', ul).forEach(li => order.push({ id: li.dataset.id, section: ul.dataset.sec })));
+    closeDialog();
+    await teacherAct('reorderPosts', { boardId: b.id, order: order }, '順序存好了');
+  };
 }
 
 function qrSvg(text) {
@@ -940,7 +1032,7 @@ async function newCanvases() {
   const o = dialog('<div class="dh"><h2>' + ic('brush') + ' 開畫布</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
     '<div class="field"><label for="ncTitle">題目</label><input class="inp" id="ncTitle" maxlength="40" value="畫布" placeholder="例如：糖廠地圖"></div>' +
     '<div class="field"><label for="ncBody">說明（可不填）</label><textarea class="inp" id="ncBody" maxlength="1000" placeholder="例如：畫出從大門到煙囪的路線"></textarea></div>' +
-    (b.layout === 'columns' ? '<div class="field"><label for="ncSec">放在哪一欄</label><select class="inp" id="ncSec">' + b.sections.map(x => '<option>' + esc(x) + '</option>').join('') + '</select></div>' : '') +
+    (hasSec(b.layout) ? '<div class="field"><label for="ncSec">放在哪一' + (b.layout === 'rows' ? '列' : '欄') + '</label><select class="inp" id="ncSec">' + b.sections.map(x => '<option>' + esc(x) + '</option>').join('') + '</select></div>' : '') +
     '<div class="field"><label for="ncN">要開幾個畫布</label><div style="display:flex;gap:8px;align-items:center"><select class="inp" id="ncN" style="max-width:110px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => '<option' + (n === 3 ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>' +
     '<button type="button" class="btn sm" id="ncAuto">把名單平均分進去</button></div></div>' +
     '<div id="ncGroups"></div><p class="hint">每個畫布可以指派好幾位學生，一次只有一人在畫，按「接手」換人。沒被指派的學生只能看。</p></div>' +
@@ -1092,7 +1184,8 @@ async function renderDash() {
 const LAYOUT_PV = {
   wall: '<i style="flex:1;height:60%"></i><i style="flex:1;height:100%"></i><i style="flex:1;height:75%"></i>',
   columns: '<i style="flex:1"></i><i style="flex:1"></i><i style="flex:1"></i>',
-  stream: '<i style="width:50%;margin:0 auto;height:100%"></i>'
+  stream: '<i style="width:50%;margin:0 auto;height:100%"></i>',
+  rows: '<span style="display:flex;flex-direction:column;gap:4px;width:100%;height:100%"><i style="flex:1;width:100%"></i><i style="flex:1;width:100%"></i><i style="flex:1;width:100%"></i></span>'
 };
 async function renderEdit(id) {
   if (!S.token) { go('home'); return showLogin(); }
@@ -1117,9 +1210,9 @@ async function renderEdit(id) {
     '<div class="field"><span class="flabel">圖示</span><div class="emojis" id="eIcons">' + S.cfg.icons.map(c => '<button data-v="' + esc(c) + '" class="' + (c === st.icon ? 'on' : '') + '">' + esc(c) + '</button>').join('') + '</div></div>' +
     '<div class="field"><label for="eDesc">說明</label><textarea class="inp" id="eDesc" maxlength="300" placeholder="學生進版面會先看到這段，可以寫任務指令">' + esc(b.desc) + '</textarea></div>' +
     '<div class="field"><span class="flabel">排版</span><div class="layouts" id="eLay">' + S.cfg.layouts.map(l => '<button data-v="' + l.key + '" class="' + (l.key === st.layout ? 'on' : '') + '"><div class="pv">' + (LAYOUT_PV[l.key] || '') + '</div><b>' + esc(l.label) + '</b><small>' + esc(l.hint) + '</small></button>').join('') + '</div></div>' +
-    '<div class="field" id="eSecWrap"><label for="eSec">分欄名稱</label><textarea class="inp" id="eSec" placeholder="一行一個，例如：\n觀察\n提問\n我的發現">' + esc(b.sectionsText) + '</textarea></div>' +
+    '<div class="field" id="eSecWrap"><label for="eSec">分類名稱（分欄、分列用）</label><textarea class="inp" id="eSec" placeholder="一行一個，例如：\n觀察\n提問\n我的發現">' + esc(b.sectionsText) + '</textarea></div>' +
     '<div class="field"><span class="flabel">主題色</span><div class="themes" id="eTheme">' + S.cfg.themes.map(t => '<button data-theme="' + t + '" data-v="' + t + '" class="' + (t === st.theme ? 'on' : '') + '" aria-label="' + t + '"></button>').join('') + '</div></div>' +
-    '<div class="field"><span class="flabel">排序</span><div class="seg" id="eSort"><button data-v="new" class="' + (st.sort === 'new' ? 'on' : '') + '">新的在前</button><button data-v="old" class="' + (st.sort === 'old' ? 'on' : '') + '">舊的在前</button></div></div>' +
+    '<div class="field"><span class="flabel">排序</span><div class="seg" id="eSort"><button data-v="new" class="' + (st.sort === 'new' ? 'on' : '') + '">新的在前</button><button data-v="old" class="' + (st.sort === 'old' ? 'on' : '') + '">舊的在前</button><button data-v="manual" class="' + (st.sort === 'manual' ? 'on' : '') + '">手動</button></div><div class="hint">選「手動」後，在版面按「排序」拖曳調整。</div></div>' +
     '</div><div style="display:flex;flex-direction:column;gap:20px">' +
     Object.keys(groups).map(g => '<div class="panel"><h2>' + esc(g) + '</h2>' + groups[g].map(x =>
       '<label class="switch-row"><span>' + esc(x.label) + '</span><span class="switch"><input type="checkbox" data-f="' + x.key + '"' + (b.features[x.key] ? ' checked' : '') + '><i></i></span></label>').join('') + '</div>').join('') +
@@ -1137,7 +1230,7 @@ async function renderEdit(id) {
   const pickOne = (sel, key, after) => $$(sel + ' button', root).forEach(btn => btn.onclick = () => {
     st[key] = btn.dataset.v; $$(sel + ' button', root).forEach(x => x.classList.toggle('on', x === btn)); if (after) after();
   });
-  const secWrap = () => $('#eSecWrap').classList.toggle('hidden', st.layout !== 'columns');
+  const secWrap = () => $('#eSecWrap').classList.toggle('hidden', !hasSec(st.layout));
   pickOne('#eIcons', 'icon'); pickOne('#eLay', 'layout', secWrap); pickOne('#eTheme', 'theme', () => setTheme(st.theme));
   pickOne('#eSort', 'sort'); pickOne('#eStatus', 'status'); secWrap();
   const back = () => id ? go('board', id) : go('dash');

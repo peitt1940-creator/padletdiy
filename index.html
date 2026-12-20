@@ -363,6 +363,46 @@ details.arch > summary small { font-weight: 400; color: var(--muted); font-size:
 .pjcard .fbk { font-size: clamp(16px, 2vw, 26px); }
 .pjbar { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 2vh; }
 .pjbar #pjNum { font-weight: 800; min-width: 70px; text-align: center; }
+
+/* v2.4 貼文顏色、多圖、分列、排序 */
+.card.pc-red { background: #fde2e1; } .card.pc-orange { background: #fde9d4; } .card.pc-yellow { background: #fdf4c7; }
+.card.pc-green { background: #ddf3e2; } .card.pc-teal { background: #d6f1ee; } .card.pc-blue { background: #dde9fd; }
+.card.pc-purple { background: #ebe1fb; } .card.pc-pink { background: #fbe0ef; }
+.card[class*=" pc-"] .linkcard, .card[class*=" pc-"] .cmt .bub { background: rgba(255,255,255,.7); }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+.sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(31,42,68,.15); cursor: pointer; padding: 0; background: #fff; }
+.sw.on { outline: 3px solid var(--accent); outline-offset: 1px; }
+.sw[data-pc=red] { background: #f8b4b1; } .sw[data-pc=orange] { background: #f9c58f; } .sw[data-pc=yellow] { background: #f6df6b; }
+.sw[data-pc=green] { background: #9fdcad; } .sw[data-pc=teal] { background: #8fd8cf; } .sw[data-pc=blue] { background: #a3c2f7; }
+.sw[data-pc=purple] { background: #c7b1f2; } .sw[data-pc=pink] { background: #f4acd2; }
+.menu .swatches { padding: 2px 10px 6px; }
+.gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; background: #eef1f6; }
+.gallery .gimg { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; cursor: zoom-in; background: #eef1f6; }
+.gallery .gimg.big { grid-column: 1 / -1; aspect-ratio: auto; max-height: 360px; }
+.gallery.n2 { grid-template-columns: 1fr 1fr; } .gallery.n2 .gimg.big { grid-column: auto; aspect-ratio: 1; max-height: none; }
+.gallery.n3 { grid-template-columns: 1fr 1fr; } .gallery.n5 { grid-template-columns: repeat(2, 1fr); }
+.pics { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.pic { position: relative; width: 84px; height: 84px; }
+.pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.pic button { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; border: none; background: #1f2a44; color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.pic button svg { width: 14px; height: 14px; }
+#cpLinks .lnk + .lnk { margin-top: 8px; }
+.upbar { position: relative; height: 26px; border-radius: 13px; background: var(--accent-soft); overflow: hidden; margin-top: 12px; }
+.upbar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--accent); opacity: .35; transition: width .3s; }
+.upbar span { position: relative; display: block; text-align: center; line-height: 26px; font-size: 13px; font-weight: 700; }
+.rowsec { display: flex; flex-direction: column; gap: 18px; }
+.rowsec .col { background: rgba(255,255,255,.42); border-radius: 22px; padding: 12px; border: 1px solid rgba(255,255,255,.6); }
+[data-theme=night] .rowsec .col { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.1); }
+.rowsec .col-b { display: flex; gap: 16px; overflow-x: auto; align-items: flex-start; padding-bottom: 8px; scroll-snap-type: x proximity; }
+.rowsec .col-b .card { flex: 0 0 290px; margin: 0; scroll-snap-align: start; }
+.rowsec .col-b .empty { flex: 1; }
+.sortlist { list-style: none; margin: 0 0 12px; padding: 6px; min-height: 44px; border: 2px dashed var(--line); border-radius: 14px; }
+.srt { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 4px 0; }
+.srt .grip { cursor: grab; color: var(--muted); font-weight: 700; letter-spacing: -2px; padding: 4px; touch-action: none; }
+.srt .st { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.srt .sa { font-size: 12px; color: var(--muted); }
+.srt.ghost { opacity: .4; }
+.sh { font-weight: 700; margin: 6px 2px 4px; }
 </style>
 </head>
 <body>
@@ -375,6 +415,7 @@ details.arch > summary small { font-weight: 400; color: var(--muted); font-size:
 <div id="toast"></div>
 <script src="config.js?v=4"></script>
 <script src="qrcode.js?v=1"></script>
-<script src="app.js?v=7"></script>
+<script src="sortable.js?v=1"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
