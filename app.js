@@ -49,6 +49,16 @@ const ICON = {
   layout: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   board: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  brush: '<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8 8.2 13z"/><path d="M7 14.5c-2 0-3.5 1.6-3.5 3.5 0 1.4-.7 2.5-1.5 3 3.6.6 7.5-.6 7.5-4z"/>',
+  screen: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  play: '<path d="M6 4l14 8-14 8z"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  eraser: '<path d="M20 20H8l-5-5a2 2 0 0 1 0-2.8L13.2 2a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L12 19"/><path d="M7 9l8 8"/>',
+  text: '<path d="M4 6V4h16v2M12 4v16M8 20h8"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
+  star: '<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4"/>',
   archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>'
@@ -118,7 +128,7 @@ function dialog(html, cls) {
   const o = document.createElement('div');
   o.className = 'overlay' + (cls ? ' ' + cls : '');
   o.id = 'overlay';
-  o.innerHTML = (cls === 'lightbox' || cls === 'qrstage') ? html : '<div class="dialog" role="dialog" aria-modal="true">' + html + '</div>';
+  o.innerHTML = (cls === 'lightbox' || cls === 'qrstage' || cls === 'cvstage' || cls === 'pjstage') ? html : '<div class="dialog" role="dialog" aria-modal="true">' + html + '</div>';
   o.addEventListener('click', e => { if (e.target === o) closeDialog(); });
   document.body.appendChild(o);
   return o;
@@ -197,7 +207,8 @@ function renderHome() {
     if (S.view !== 'home') return;
     $('#blist').innerHTML = list.length ? list.map(b =>
       '<div class="tile click" data-theme="' + esc(b.theme) + '" data-b="' + esc(b.id) + '"><div class="cover"><span class="emoji">' + esc(b.icon) + '</span>' +
-      (b.needsPass ? '<span class="pill">' + ic('lock') + '要密語</span>' : '') + '</div><div class="tb"><h3>' + esc(b.title) + '</h3><div class="desc">' + esc(b.desc) + '</div></div></div>'
+      (b.needsPass ? '<span class="pill">' + ic('lock') + '要密語</span>' : '') + (b.opensAt ? '<span class="pill warn">' + ic('clock') + esc(b.opensAt) + ' 開放</span>' : '') + (b.closed ? '<span class="pill off">只能看</span>' : '') +
+      '</div><div class="tb"><h3>' + esc(b.title) + '</h3><div class="desc">' + esc(b.desc) + '</div></div></div>'
     ).join('') : '<div class="empty" style="grid-column:1/-1"><span class="big">🌱</span>老師還沒有開版面喔！</div>';
     $$('[data-b]', root).forEach(el => el.onclick = () => go('board', el.dataset.b));
   }).catch(e => { $('#blist').innerHTML = '<div class="empty" style="grid-column:1/-1">' + esc(e.message) + '</div>'; });
@@ -324,10 +335,15 @@ function renderBoard() {
     '<div class="bhead"><span class="bemoji">' + esc(b.icon) + '</span><div class="btxt"><h1>' + esc(b.title) + '</h1>' +
     (b.desc ? '<div class="bdesc">' + esc(b.desc) + '</div>' : '') +
     '<div class="meta-line"><span>' + ic('layout') + layoutName(b.layout) + '</span><span>' + ic('board') + d.posts.length + ' 則貼文</span><span>' + ic('chat') + nComments + ' 則留言</span>' +
-    (T && b.status === '封存' ? '<span class="pill off">已封存</span>' : '') + '</div></div>' +
-    '<div class="tools">' + (T ? '<button class="btn sm" data-act="link">' + ic('qr') + 'QR code</button><button class="btn sm" data-act="csv">' + ic('download') + 'CSV</button><button class="btn sm" data-act="settings">' + ic('gear') + '設定</button>' : '') +
+    (T && b.status === '封存' ? '<span class="pill off">已封存</span>' : '') + (T ? schedPill(b) : '') + '</div></div>' +
+    '<div class="tools">' + (T ? '<button class="btn sm" data-act="link">' + ic('qr') + 'QR code</button>' +
+      '<button class="btn sm' + (b.features.locked ? ' primary' : '') + '" data-act="lock" data-v="' + (b.features.locked ? '0' : '1') + '">' + ic(b.features.locked ? 'play' : 'pause') + (b.features.locked ? '恢復' : '暫停') + '</button>' +
+      '<button class="btn sm" data-act="newcanvas">' + ic('brush') + '開畫布</button>' +
+      '<button class="btn sm" data-act="proj">' + ic('screen') + '投影</button>' +
+      '<button class="btn sm" data-act="csv">' + ic('download') + 'CSV</button><button class="btn sm" data-act="settings">' + ic('gear') + '設定</button>' : '') +
     '<button class="btn sm" data-act="back">' + ic('back') + (T ? '儀表板' : '版面列表') + '</button></div></div>';
-  if (!T && b.features.locked) h += '<div class="locked-bar">' + ic('lock') + '老師暫停了投稿，現在只能看。</div>';
+  if (!T && b.features.locked) h += '<div class="locked-bar">' + ic('lock') + (b.closed ? '這個版面已經過了關閉時間，現在只能看。' : '老師暫停了這個版面，現在只能看。') + '</div>';
+  if (T && b.features.locked) h += '<div class="locked-bar">' + ic('pause') + '已暫停：學生只能看，不能發文、留言、畫畫。原本的內容都還在。</div>';
   if (b.layout === 'columns') {
     const secs = b.sections.length ? b.sections : [''];
     h += '<div class="cols">' + secs.map(s => {
@@ -346,6 +362,7 @@ function renderBoard() {
   layoutMasonry();
   watchMasonry();
   loadThumbs();
+  loadCanvasPreviews();
 }
 
 /** 牆面：卡片依序放進目前最短的那一欄，新的貼文排在最上面一排 */
@@ -395,6 +412,7 @@ function cardHtml(p) {
   h += '<div class="cbody"><div class="who">' + avatar(p.author.name, p.author.kind) + '<div><div class="nm">' + authorName(p.author) + '</div><div class="tm">' + relTime(p.time) + '</div></div><span class="sp"></span>' +
     (p.pinned ? '<span class="pill accent">' + ic('pin') + '置頂</span>' : '') + (T ? postMenu(p) : '') + '</div>' +
     (p.title ? '<h3>' + esc(p.title) + '</h3>' : '') + (p.body ? '<div class="txt">' + esc(p.body) + '</div>' : '') + linkCard(p.link) +
+    (p.canvas ? canvasCardHtml(p.canvas) : '') + feedbackHtml(p.feedback) +
     ((p.status !== '顯示') ? '<div class="badges">' + statusPills(p) + '</div>' : '') + '</div>';
   h += '<div class="cfoot">';
   if (f.allowLike || T) h += '<button class="react' + (p.liked ? ' on' : '') + '" data-act="like" data-id="' + esc(p.id) + '"' + (p.status !== '顯示' ? ' disabled' : '') + '>' + ic('heart') + '<span>' + p.likes + '</span></button>';
@@ -416,6 +434,8 @@ function cardHtml(p) {
 function postMenu(p) {
   const secs = S.data.board.layout === 'columns' ? S.data.board.sections : [];
   return '<div class="menu-wrap"><button class="btn icon ghost" data-act="menu" aria-label="管理這則貼文">' + ic('more') + '</button><div class="menu hidden">' +
+    '<button data-act="fb" data-id="' + esc(p.id) + '">' + ic('star') + '老師回饋</button>' +
+    (p.canvas ? '<button data-act="assign" data-id="' + esc(p.canvas.id) + '">' + ic('users') + '改指派的學生</button>' : '') +
     '<button data-act="pin" data-id="' + esc(p.id) + '" data-v="' + (p.pinned ? '0' : '1') + '">' + ic('pin') + (p.pinned ? '取消置頂' : '置頂') + '</button>' +
     (p.status === '待審核' ? '<button data-act="status" data-kind="post" data-id="' + esc(p.id) + '" data-s="顯示">' + ic('check') + '核准</button>' : '') +
     (p.status === '隱藏' ? '<button data-act="status" data-kind="post" data-id="' + esc(p.id) + '" data-s="顯示">' + ic('eye') + '恢復顯示</button>'
@@ -479,6 +499,12 @@ root.addEventListener('click', async e => {
   if (act === 'settings') return go('edit', d.board.id);
   if (act === 'link') return showLink(d.board.id, d.board.title);
   if (act === 'csv') return downloadCsv(d.board.id);
+  if (act === 'lock') return teacherAct('setLocked', { boardId: d.board.id, locked: a.dataset.v === '1' }, a.dataset.v === '1' ? '已暫停，學生只能看' : '已恢復，學生可以發文和留言');
+  if (act === 'newcanvas') return newCanvases();
+  if (act === 'proj') return openProjector();
+  if (act === 'canvas') return openCanvas(id);
+  if (act === 'assign') return assignCanvas(id);
+  if (act === 'fb') return editFeedback(id);
   if (act === 'new') return composer(a.dataset.sec || '');
   if (act === 'expand') { S.expanded[id] = true; return renderBoard(); }
   if (act === 'showlink') { draft(id).showLink = true; const inp = $('[data-cform="' + id + '"] [data-field=link]', root); inp.classList.remove('hidden'); inp.focus(); return; }
@@ -622,7 +648,7 @@ async function setBoardStatus(id, status) {
   try {
     const b = await call('getBoardSettings', { boardId: id });
     await call('saveBoard', { board: { id: b.id, title: b.title, desc: b.desc, icon: b.icon, layout: b.layout, sectionsText: b.sectionsText,
-      sort: b.sort, theme: b.theme, features: b.features, pass: b.pass, status: status } });
+      sort: b.sort, theme: b.theme, features: b.features, pass: b.pass, status: status, openAt: b.openAt || '', closeAt: b.closeAt || '' } });
     toast(status === '封存' ? '已封存，資料都還在' : '已還原，學生看得到了');
     if (S.view === 'dash') renderDash();
   } catch (e) { toast(e.message, true); }
@@ -637,6 +663,332 @@ function saveFile(name, text) {
 async function downloadCsv(id) {
   try { const r = await call('exportBoard', { boardId: id }); saveFile(r.title + '_' + new Date().toISOString().slice(0, 10) + '.csv', csvText(r.rows)); toast('已下載 CSV'); }
   catch (e) { toast(e.message, true); }
+}
+
+
+/* ---------- v2.2：定時、複製、回饋 ---------- */
+const STICKERS = [
+  { key: 'great', emoji: '👍', label: '很棒' }, { key: 'creative', emoji: '💡', label: '有創意' },
+  { key: 'evidence', emoji: '🔍', label: '有證據' }, { key: 'think', emoji: '🤔', label: '再想想' }, { key: 'more', emoji: '✏️', label: '再補充' }
+];
+function shortTime(v) { return v ? Number(v.slice(5, 7)) + '/' + Number(v.slice(8, 10)) + ' ' + v.slice(11, 16) : ''; }
+function schedPill(b) {
+  const s = b.schedule || {};
+  if (!s.open && !s.close) return '';
+  if (b.sched === 'before') return '<span class="pill warn">' + ic('clock') + shortTime(s.open) + ' 開放</span>';
+  if (b.sched === 'after') return '<span class="pill off">' + ic('clock') + '已過關閉時間</span>';
+  return '<span class="pill">' + ic('clock') + (s.close ? shortTime(s.close) + ' 關閉' : '定時開放中') + '</span>';
+}
+function feedbackHtml(fb) {
+  if (!fb) return '';
+  const st = STICKERS.find(x => x.key === fb.s);
+  return '<div class="fbk">' + (st ? '<span class="stk">' + st.emoji + ' ' + esc(st.label) + '</span>' : '<span class="stk">' + ic('star') + '老師</span>') + (fb.t ? '<span class="fbt">' + esc(fb.t) + '</span>' : '') + '</div>';
+}
+function editFeedback(pid) {
+  const p = S.data.posts.find(x => x.id === pid); if (!p) return;
+  const cur = p.feedback || { s: '', t: '' };
+  let pick = cur.s;
+  const o = dialog('<div class="dh"><h2>' + ic('star') + ' 老師回饋</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
+    '<p class="sub" style="margin:0 0 10px">' + esc(p.title || p.body.slice(0, 30) || '這則貼文') + '</p>' +
+    '<div class="stickers">' + STICKERS.map(x => '<button data-s="' + x.key + '" class="' + (x.key === pick ? 'on' : '') + '"><span>' + x.emoji + '</span>' + esc(x.label) + '</button>').join('') + '</div>' +
+    '<input class="inp" id="fbText" maxlength="100" placeholder="再補一句話（可不填）" value="' + esc(cur.t || '') + '"></div>' +
+    '<div class="df">' + (p.feedback ? '<button class="btn" id="fbClear">拿掉回饋</button>' : '') + '<span class="sp"></span><button class="btn" data-x>取消</button><button class="btn primary" id="fbSave">送出</button></div>');
+  $$('[data-x]', o).forEach(b => b.onclick = closeDialog);
+  $$('.stickers button', o).forEach(b => b.onclick = () => { pick = pick === b.dataset.s ? '' : b.dataset.s; $$('.stickers button', o).forEach(x => x.classList.toggle('on', x.dataset.s === pick)); });
+  const send = async (sticker, text) => { closeDialog(); await teacherAct('setFeedback', { postId: pid, sticker: sticker, text: text }, (sticker || text) ? '回饋送出了，學生看得到' : '已拿掉回饋'); };
+  $('#fbSave', o).onclick = () => { const t = $('#fbText', o).value.trim(); if (!pick && !t) return toast('選一個貼紙或寫一句話', true); send(pick, t); };
+  if ($('#fbClear', o)) $('#fbClear', o).onclick = () => send('', '');
+}
+async function copyBoard(id) {
+  try {
+    const b = await call('getBoardSettings', { boardId: id });
+    const r = await call('saveBoard', { board: { title: (b.title + '（複製）').slice(0, 60), desc: b.desc, icon: b.icon, layout: b.layout, sectionsText: b.sectionsText,
+      sort: b.sort, theme: b.theme, features: b.features, pass: b.pass, status: '開放', openAt: '', closeAt: '' } });
+    toast('已複製設定，貼文不會帶過去。改個名字吧！');
+    go('edit', r.id);
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- v2.2：畫布 ---------- */
+const CV = { W: 1600, H: 1000, COLORS: ['#1f2937', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6'], SIZES: [4, 10, 22], ERASERS: [20, 48, 96], TEXTS: [32, 52, 80] };
+S.cv = {};
+function flattenOps(ops) { const out = []; (ops || []).forEach(o => { if (!o) return; if (o.t === 'c') out.length = 0; else if (o.t === 'u') out.pop(); else out.push(o); }); return out; }
+function drawOp(g, o) {
+  if (o.t === 'p' || o.t === 'e') {
+    g.strokeStyle = o.t === 'e' ? '#ffffff' : o.c; g.fillStyle = g.strokeStyle; g.lineWidth = o.w; g.lineCap = 'round'; g.lineJoin = 'round';
+    const p = o.p || [];
+    if (p.length === 2 || (p.length === 4 && p[0] === p[2] && p[1] === p[3])) { g.beginPath(); g.arc(p[0], p[1], o.w / 2, 0, Math.PI * 2); g.fill(); return; }
+    g.beginPath(); g.moveTo(p[0], p[1]);
+    for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+    g.stroke();
+  } else if (o.t === 'x') {
+    g.fillStyle = o.c; g.font = 'bold ' + o.s + 'px "Noto Sans TC", sans-serif'; g.textBaseline = 'top'; g.fillText(o.v, o.x, o.y);
+  }
+}
+function paintCanvas(cv, ops) {
+  const g = cv && cv.getContext ? cv.getContext('2d') : null; if (!g) return;
+  const k = cv.width / CV.W;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(k, 0, 0, k, 0, 0);
+  flattenOps(ops).forEach(o => drawOp(g, o));
+}
+function canvasCardHtml(c) {
+  const who = c.assigned.length ? c.assigned.map(x => esc(x.name)).join('、') : '還沒指派';
+  return '<div class="cvcard"><canvas class="cvprev" data-cv="' + esc(c.id) + '" width="480" height="300"></canvas>' +
+    '<div class="cvmeta"><span>' + ic('users') + who + '</span>' + (c.ctrl ? '<span class="pill accent">' + ic('brush') + esc(c.ctrl.name) + ' 正在畫</span>' : '') +
+    (c.mine && !S.data.teacher ? '<span class="pill ok">你可以畫</span>' : '') + '</div>' +
+    '<button class="btn sm primary" data-act="canvas" data-id="' + esc(c.id) + '">' + ic('brush') + '打開畫布</button></div>';
+}
+async function fetchCanvas(id, minVer) {
+  const st = S.cv[id] || (S.cv[id] = { ver: 0, ops: [] });
+  if (st.ver >= minVer && minVer >= 0) return st;
+  const r = await call('getCanvas', { canvasId: id, since: st.ver, pass: S.passes[S.boardId] || '' });
+  st.ops = r.reset ? r.ops : st.ops.concat(r.ops); st.ver = r.ver; st.info = r;
+  return st;
+}
+async function loadCanvasPreviews() {
+  if (!S.data) return;
+  for (const p of S.data.posts) {
+    if (!p.canvas) continue;
+    try {
+      const st = await fetchCanvas(p.canvas.id, p.canvas.ver);
+      const el = root.querySelector('canvas[data-cv="' + p.canvas.id + '"]');
+      if (el) paintCanvas(el, st.ops);
+    } catch (e) { /* 預覽載不到就留白 */ }
+  }
+}
+
+function openCanvas(id) {
+  const p = S.data.posts.find(x => x.canvas && x.canvas.id === id); if (!p) return;
+  const T = S.data.teacher;
+  const st = S.cv[id] || (S.cv[id] = { ver: 0, ops: [] });
+  const C = { id: id, tool: 'p', color: CV.COLORS[0], size: 1, pending: [], queue: Promise.resolve(), seq: 0, drawing: null, info: Object.assign({ canTake: p.canvas.mine && !p.canvas.paused }, p.canvas) };
+  S.cvOpen = C;
+  const o = dialog('<div class="cvwrap"><div class="cvtop"><b>' + esc(p.title) + '</b><span id="cvWho" class="cvwho"></span><span class="sp"></span>' +
+    '<button class="btn sm primary hidden" id="cvTake">' + ic('hand') + '接手</button><button class="btn sm hidden" id="cvRel">放開</button>' +
+    '<button class="btn sm" data-x>' + ic('x') + '關閉</button></div>' +
+    '<div class="cvtools hidden" id="cvTools">' +
+    CV.COLORS.map(c => '<button class="sw" data-c="' + c + '" style="background:' + c + '" aria-label="顏色"></button>').join('') + '<i class="sep"></i>' +
+    [0, 1, 2].map(i => '<button class="sz" data-z="' + i + '" aria-label="粗細"><span style="width:' + (6 + i * 6) + 'px;height:' + (6 + i * 6) + 'px"></span></button>').join('') + '<i class="sep"></i>' +
+    '<button class="tl" data-t="p">' + ic('brush') + '筆</button><button class="tl" data-t="e">' + ic('eraser') + '橡皮擦</button><button class="tl" data-t="x">' + ic('text') + '打字</button>' +
+    '<i class="sep"></i><button class="tl" id="cvUndo">' + ic('undo') + '復原</button>' +
+    (T ? '<button class="tl" id="cvClear">' + ic('trash') + '清空</button><button class="tl" id="cvSave">' + ic('download') + '存成圖片</button>' : '') + '</div>' +
+    '<div class="cvboard" id="cvBoard"><canvas id="cvMain" width="1600" height="1000"></canvas><input id="cvText" class="cvtext hidden" maxlength="60" placeholder="打字後按 Enter"></div>' +
+    '<div class="cvhint" id="cvHint"></div></div>', 'cvstage');
+  const cv = $('#cvMain', o);
+  const repaint = () => paintCanvas(cv, st.ops.concat(C.pending));
+  const ui = () => {
+    const i = C.info, me = !!(i.ctrl && i.ctrl.me);
+    $('#cvWho', o).innerHTML = i.ctrl ? ic('brush') + esc(i.ctrl.name) + ' 正在畫' : '目前沒有人在畫';
+    $('#cvTake', o).classList.toggle('hidden', !i.canTake || me);
+    $('#cvRel', o).classList.toggle('hidden', !me);
+    $('#cvTools', o).classList.toggle('hidden', !me);
+    cv.classList.toggle('live', me);
+    $('#cvHint', o).textContent = i.paused ? '老師暫停了，現在只能看。' : me ? '換別人畫時，請按「放開」。2 分鐘沒動筆會自動放開。'
+      : i.canTake ? '你被指派在這個畫布，按「接手」就可以畫。' : '你可以看，被指派的同學才能畫。';
+    $$('.sw', o).forEach(b => b.classList.toggle('on', b.dataset.c === C.color));
+    $$('.sz', o).forEach(b => b.classList.toggle('on', Number(b.dataset.z) === C.size));
+    $$('.tl[data-t]', o).forEach(b => b.classList.toggle('on', b.dataset.t === C.tool));
+  };
+  const sync = async (full) => {
+    if (full) { st.ver = 0; st.ops = []; }
+    const seq = ++C.seq;
+    const r = await call('getCanvas', { canvasId: id, since: st.ver, pass: S.passes[S.boardId] || '' });
+    if (seq !== C.seq || S.cvOpen !== C) return;
+    st.ops = r.reset ? r.ops : st.ops.concat(r.ops); st.ver = r.ver; C.info = r;
+    repaint(); ui();
+  };
+  const tick = async () => {
+    if (S.cvOpen !== C || !document.body.contains(cv)) { S.cvOpen = null; return; }
+    if (!C.drawing && !C.pending.length && !document.hidden) { try { await sync(false); } catch (e) { /* 下次再試 */ } }
+    C.timer = setTimeout(tick, 2500);
+  };
+  const send = op => {
+    C.pending.push(op); repaint();
+    C.queue = C.queue.then(async () => {
+      C.seq++;
+      try {
+        const r = await call('canvasDraw', { canvasId: id, ops: [op], pass: S.passes[S.boardId] || '' });
+        C.pending.splice(C.pending.indexOf(op), 1);
+        if (r.ver === st.ver + 1) { st.ops.push(op); st.ver = r.ver; repaint(); }
+        else await sync(true);
+      } catch (e) {
+        C.pending.length = 0; toast(e.message, true);
+        try { await sync(true); } catch (e2) { repaint(); }
+      }
+    });
+  };
+  const pos = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / (r.width || 1) * CV.W), Math.round((e.clientY - r.top) / (r.height || 1) * CV.H)]; };
+  const canDraw = () => !!(C.info.ctrl && C.info.ctrl.me);
+  cv.addEventListener('pointerdown', e => {
+    if (!canDraw()) return;
+    e.preventDefault();
+    const [x, y] = pos(e);
+    if (C.tool === 'x') { placeText(x, y, e); return; }
+    C.drawing = { t: C.tool, w: C.tool === 'e' ? CV.ERASERS[C.size] : CV.SIZES[C.size], p: [x, y] };
+    if (C.tool === 'p') C.drawing.c = C.color;
+    if (cv.setPointerCapture) try { cv.setPointerCapture(e.pointerId); } catch (x2) {}
+    paintCanvas(cv, st.ops.concat(C.pending, [C.drawing]));
+  });
+  cv.addEventListener('pointermove', e => {
+    const d = C.drawing; if (!d) return;
+    const [x, y] = pos(e), n = d.p.length;
+    if (Math.abs(x - d.p[n - 2]) + Math.abs(y - d.p[n - 1]) < 3 || n >= 6000) return;
+    d.p.push(x, y);
+    const g = cv.getContext && cv.getContext('2d'); if (!g) return;
+    const k = cv.width / CV.W; g.setTransform(k, 0, 0, k, 0, 0);
+    g.strokeStyle = d.t === 'e' ? '#ffffff' : d.c; g.lineWidth = d.w; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(d.p[n - 2], d.p[n - 1]); g.lineTo(x, y); g.stroke();
+  });
+  const up = () => { const d = C.drawing; if (!d) return; C.drawing = null; send(d); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', up);
+  const txt = $('#cvText', o);
+  const placeText = (x, y, e) => {
+    const r = cv.getBoundingClientRect(), b = $('#cvBoard', o).getBoundingClientRect();
+    txt.style.left = (e.clientX - b.left) + 'px'; txt.style.top = (e.clientY - b.top) + 'px';
+    txt.dataset.x = x; txt.dataset.y = y; txt.value = ''; txt.classList.remove('hidden'); txt.focus();
+  };
+  const commitText = () => {
+    if (txt.classList.contains('hidden')) return;
+    const v = txt.value.trim(); txt.classList.add('hidden');
+    if (v && canDraw()) send({ t: 'x', x: Number(txt.dataset.x), y: Number(txt.dataset.y), c: C.color, s: CV.TEXTS[C.size], v: v });
+  };
+  txt.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commitText(); } if (e.key === 'Escape') { e.stopPropagation(); txt.classList.add('hidden'); } });
+  txt.addEventListener('blur', commitText);
+  $$('.sw', o).forEach(b => b.onclick = () => { C.color = b.dataset.c; if (C.tool === 'e') C.tool = 'p'; ui(); });
+  $$('.sz', o).forEach(b => b.onclick = () => { C.size = Number(b.dataset.z); ui(); });
+  $$('.tl[data-t]', o).forEach(b => b.onclick = () => { C.tool = b.dataset.t; ui(); });
+  $('#cvUndo', o).onclick = () => { if (canDraw()) send({ t: 'u' }); };
+  if ($('#cvClear', o)) $('#cvClear', o).onclick = () => { if (canDraw() && window.confirm('清空整個畫布？清空後大家都會看到空白畫布。')) send({ t: 'c' }); };
+  if ($('#cvSave', o)) $('#cvSave', o).onclick = async () => {
+    try {
+      const off = document.createElement('canvas'); off.width = CV.W; off.height = CV.H;
+      paintCanvas(off, st.ops);
+      const url = off.toDataURL('image/jpeg', 0.9);
+      const r = await call('canvasSave', { canvasId: id, image: url.split(',')[1] || '' });
+      toast('已存成「' + r.name + '」，放在這個版面的附件資料夾');
+    } catch (e) { toast(e.message, true); }
+  };
+  $('#cvTake', o).onclick = async () => { try { C.info = await call('canvasTake', { canvasId: id, pass: S.passes[S.boardId] || '' }); ui(); } catch (e) { toast(e.message, true); } };
+  $('#cvRel', o).onclick = async () => { try { C.info = await call('canvasRelease', { canvasId: id, pass: S.passes[S.boardId] || '' }); ui(); } catch (e) { toast(e.message, true); } };
+  $('[data-x]', o).onclick = () => {
+    clearTimeout(C.timer); S.cvOpen = null;
+    if (C.info.ctrl && C.info.ctrl.me) call('canvasRelease', { canvasId: id, pass: S.passes[S.boardId] || '' }).catch(() => {});
+    closeDialog(); S.sig = ''; loadBoard(false);
+  };
+  o.onclick = null;
+  ui(); repaint();
+  sync(false).catch(e => toast(e.message, true)).then(() => { C.timer = setTimeout(tick, 2500); });
+}
+
+function rosterChips(roster, picked) {
+  const by = {}, order = [];
+  roster.forEach(r => { if (!by[r.cls]) { by[r.cls] = []; order.push(r.cls); } by[r.cls].push(r); });
+  return order.map(c => '<div class="chiprow"><span class="cl">' + esc(c) + '</span>' + by[c].map(r => '<button type="button" class="chip' + (picked.indexOf(r.sid) >= 0 ? ' on' : '') + '" data-sid="' + esc(r.sid) + '">' + esc(r.name) + '</button>').join('') + '</div>').join('');
+}
+
+async function newCanvases() {
+  let roster = [];
+  try { roster = await call('roster'); } catch (e) { return toast(e.message, true); }
+  const b = S.data.board;
+  const groups = [];
+  const ensure = n => { while (groups.length < n) groups.push({ name: '', sids: [] }); groups.length = n; };
+  ensure(3);
+  const o = dialog('<div class="dh"><h2>' + ic('brush') + ' 開畫布</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
+    '<div class="field"><label for="ncTitle">題目</label><input class="inp" id="ncTitle" maxlength="40" value="畫布" placeholder="例如：糖廠地圖"></div>' +
+    '<div class="field"><label for="ncBody">說明（可不填）</label><textarea class="inp" id="ncBody" maxlength="1000" placeholder="例如：畫出從大門到煙囪的路線"></textarea></div>' +
+    (b.layout === 'columns' ? '<div class="field"><label for="ncSec">放在哪一欄</label><select class="inp" id="ncSec">' + b.sections.map(x => '<option>' + esc(x) + '</option>').join('') + '</select></div>' : '') +
+    '<div class="field"><label for="ncN">要開幾個畫布</label><div style="display:flex;gap:8px;align-items:center"><select class="inp" id="ncN" style="max-width:110px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => '<option' + (n === 3 ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>' +
+    '<button type="button" class="btn sm" id="ncAuto">把名單平均分進去</button></div></div>' +
+    '<div id="ncGroups"></div><p class="hint">每個畫布可以指派好幾位學生，一次只有一人在畫，按「接手」換人。沒被指派的學生只能看。</p></div>' +
+    '<div class="df"><button class="btn" data-x>取消</button><button class="btn primary" id="ncGo">開畫布</button></div>');
+  $$('[data-x]', o).forEach(x => x.onclick = closeDialog);
+  const draw = () => {
+    $('#ncGroups', o).innerHTML = groups.map((g, i) => '<div class="ncg" data-g="' + i + '"><div class="ncgh"><b>畫布 ' + (i + 1) + '</b><input class="inp sm" data-name maxlength="20" placeholder="第 ' + (i + 1) + ' 組" value="' + esc(g.name) + '"><span class="n">' + g.sids.length + ' 人</span></div>' + rosterChips(roster, g.sids) + '</div>').join('');
+    $$('.ncg', o).forEach(el => {
+      const g = groups[Number(el.dataset.g)];
+      $('[data-name]', el).oninput = e => { g.name = e.target.value; };
+      $$('.chip', el).forEach(c => c.onclick = () => {
+        const k = g.sids.indexOf(c.dataset.sid);
+        if (k >= 0) g.sids.splice(k, 1); else g.sids.push(c.dataset.sid);
+        c.classList.toggle('on', k < 0); $('.n', el).textContent = g.sids.length + ' 人';
+      });
+    });
+  };
+  $('#ncN', o).onchange = e => { ensure(Number(e.target.value)); draw(); };
+  $('#ncAuto', o).onclick = () => { groups.forEach(g => g.sids = []); roster.forEach((r, i) => groups[i % groups.length].sids.push(r.sid)); draw(); };
+  $('#ncGo', o).onclick = async ev => {
+    const btn = ev.currentTarget; btn.disabled = true;
+    try {
+      const r = await call('createCanvases', { boardId: b.id, title: $('#ncTitle', o).value, body: $('#ncBody', o).value, section: $('#ncSec', o) ? $('#ncSec', o).value : '',
+        canvases: groups.map(g => ({ name: g.name, sids: g.sids })) });
+      closeDialog(); toast('開好 ' + r.length + ' 個畫布'); await reloadNow();
+    } catch (e) { toast(e.message, true); btn.disabled = false; }
+  };
+  draw();
+}
+
+async function assignCanvas(cid) {
+  const p = S.data.posts.find(x => x.canvas && x.canvas.id === cid); if (!p) return;
+  let roster = [];
+  try { roster = await call('roster'); } catch (e) { return toast(e.message, true); }
+  const picked = p.canvas.assigned.map(x => x.sid).filter(Boolean);
+  const o = dialog('<div class="dh"><h2>' + ic('users') + ' 改指派的學生</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
+    '<p class="sub" style="margin:0 0 10px">' + esc(p.title) + '</p>' + rosterChips(roster, picked) + '</div>' +
+    '<div class="df"><button class="btn" data-x>取消</button><button class="btn primary" id="asGo">儲存</button></div>');
+  $$('[data-x]', o).forEach(x => x.onclick = closeDialog);
+  $$('.chip', o).forEach(c => c.onclick = () => {
+    const k = picked.indexOf(c.dataset.sid);
+    if (k >= 0) picked.splice(k, 1); else picked.push(c.dataset.sid);
+    c.classList.toggle('on', k < 0);
+  });
+  $('#asGo', o).onclick = async () => { closeDialog(); await teacherAct('canvasAssign', { canvasId: cid, sids: picked }, '已更新指派'); };
+}
+
+/* ---------- v2.2：投影大字模式 ---------- */
+function openProjector() {
+  const d = S.data, list = d.posts.filter(p => p.status === '顯示');
+  if (!list.length) return toast('還沒有可以投影的貼文', true);
+  let i = 0, timer = null;
+  const o = dialog('<div class="pjwrap" data-theme="' + esc(d.board.theme) + '"><div class="pjcard" id="pjCard"></div>' +
+    '<div class="pjbar"><button class="btn" id="pjPrev" aria-label="上一則">' + ic('back') + '</button><span id="pjNum"></span>' +
+    '<button class="btn" id="pjNext" aria-label="下一則"><span style="display:inline-block;transform:scaleX(-1)">' + ic('back') + '</span></button>' +
+    '<button class="btn" id="pjPlay">' + ic('play') + '自動播放</button><button class="btn" id="pjX">' + ic('x') + '關閉</button></div></div>', 'pjstage');
+  const show = () => {
+    const p = list[i];
+    const cm = p.comments.filter(c => c.status === '顯示').slice(-3);
+    $('#pjCard', o).innerHTML = '<div class="pjwho">' + avatar(p.author.name, p.author.kind) + '<b>' + esc(p.author.name) + '</b><span>' + relTime(p.time) + '</span></div>' +
+      (p.title ? '<h1>' + esc(p.title) + '</h1>' : '') + (p.body ? '<div class="pjtxt">' + esc(p.body) + '</div>' : '') +
+      (p.image ? '<img class="pjimg" id="pjImg" alt="貼文圖片">' : '') +
+      (p.canvas ? '<canvas class="pjcv" id="pjCv" width="1600" height="1000"></canvas>' : '') +
+      (p.link ? '<div class="pjlink">' + ic('link') + esc(p.link) + '</div>' : '') + feedbackHtml(p.feedback) +
+      (cm.length ? '<div class="pjcm">' + cm.map(c => '<div><b>' + esc(c.author.name) + '</b>' + esc(c.body) + '</div>').join('') + '</div>' : '') +
+      '<div class="pjstat">' + ic('heart') + p.likes + '　' + ic('chat') + p.comments.length + '</div>';
+    $('#pjNum', o).textContent = (i + 1) + ' / ' + list.length;
+    if (p.image) {
+      const put = url => { const el = $('#pjImg', o); if (el && url) el.src = url; };
+      if (S.imgs[p.image]) put(S.imgs[p.image]);
+      else if (S.imgs[p.thumb]) put(S.imgs[p.thumb]);
+      call('getImages', { boardId: S.boardId, ids: [p.image], pass: S.passes[S.boardId] || '' }).then(g => { if (g[p.image]) { S.imgs[p.image] = g[p.image]; if (list[i] === p) put(g[p.image]); } }).catch(() => {});
+    }
+    if (p.canvas) fetchCanvas(p.canvas.id, p.canvas.ver).then(st => { if (list[i] === p) paintCanvas($('#pjCv', o), st.ops); }).catch(() => {});
+  };
+  const step = n => { i = (i + n + list.length) % list.length; show(); };
+  const stop = () => { if (timer) clearInterval(timer); timer = null; $('#pjPlay', o).innerHTML = ic('play') + '自動播放'; };
+  const close = () => { stop(); document.removeEventListener('keydown', key); if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); closeDialog(); };
+  const key = e => {
+    if (!document.body.contains(o)) { stop(); document.removeEventListener('keydown', key); return; }
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); step(1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+  };
+  document.addEventListener('keydown', key);
+  $('#pjPrev', o).onclick = () => step(-1);
+  $('#pjNext', o).onclick = () => step(1);
+  $('#pjX', o).onclick = close;
+  $('#pjPlay', o).onclick = () => { if (timer) return stop(); timer = setInterval(() => { if (!document.body.contains(o)) return stop(); step(1); }, 8000); $('#pjPlay', o).innerHTML = ic('pause') + '暫停播放'; };
+  o.onclick = null;
+  show();
+  if (o.requestFullscreen) o.requestFullscreen().catch(() => {});
 }
 
 /* ---------- 老師：總儀表板 ---------- */
@@ -659,7 +1011,7 @@ async function renderDash() {
     const feats = Object.keys(FEAT_SHORT).filter(k => b.features[k]).map(k => '<span class="pill">' + FEAT_SHORT[k] + '</span>').join('') +
       (b.features.needApproval ? '<span class="pill warn">要審核</span>' : '') + (b.features.locked ? '<span class="pill warn">暫停投稿</span>' : '') +
       (!b.features.showName ? '<span class="pill">同學間匿名</span>' : '') + (!b.features.seeOthers ? '<span class="pill">看不到同學</span>' : '') +
-      (b.needsPass ? '<span class="pill">' + ic('lock') + '密語</span>' : '');
+      (b.needsPass ? '<span class="pill">' + ic('lock') + '密語</span>' : '') + schedPill(b);
     return '<div class="tile' + (b.status === '封存' ? ' archived' : '') + '" data-theme="' + esc(b.theme) + '"><div class="cover"><span class="emoji">' + esc(b.icon) + '</span>' +
       (b.pending ? '<span class="pill warn">待審核 ' + b.pending + '</span>' : (b.today ? '<span class="pill ok">今天 +' + b.today + '</span>' : '')) + '</div>' +
       '<div class="tb"><h3>' + esc(b.title) + '</h3><div class="desc">' + esc(b.desc || '（沒有說明）') + '</div>' +
@@ -670,6 +1022,7 @@ async function renderDash() {
       '<button class="btn icon ghost" title="設定" data-edit="' + esc(b.id) + '">' + ic('gear') + '</button>' +
       '<button class="btn icon ghost" title="QR code／學生連結" data-link="' + esc(b.id) + '">' + ic('qr') + '</button>' +
       '<button class="btn icon ghost" title="下載 CSV" data-csv="' + esc(b.id) + '">' + ic('download') + '</button>' +
+      '<button class="btn icon ghost" title="複製版面" data-copy="' + esc(b.id) + '">' + ic('copy') + '</button>' +
       (b.status === '封存' ? '<button class="btn sm" data-restore="' + esc(b.id) + '">還原</button>' : '<button class="btn icon ghost" title="封存" data-archive="' + esc(b.id) + '">' + ic('archive') + '</button>') + '</div></div></div>';
   };
   root.innerHTML = '<main><div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1 class="page-title">老師，' + hello + '</h1><p class="sub" style="margin:0">所有版面都在這裡。</p></div>' +
@@ -687,6 +1040,7 @@ async function renderDash() {
   $$('[data-edit]', root).forEach(el => el.onclick = () => go('edit', el.dataset.edit));
   $$('[data-link]', root).forEach(el => el.onclick = () => showLink(el.dataset.link, (r.boards.find(x => x.id === el.dataset.link) || {}).title));
   $$('[data-archive]', root).forEach(el => el.onclick = () => setBoardStatus(el.dataset.archive, '封存'));
+  $$('[data-copy]', root).forEach(el => el.onclick = () => copyBoard(el.dataset.copy));
   $$('[data-restore]', root).forEach(el => el.onclick = () => setBoardStatus(el.dataset.restore, '開放'));
   $$('[data-csv]', root).forEach(el => el.onclick = () => downloadCsv(el.dataset.csv));
 }
@@ -726,6 +1080,11 @@ async function renderEdit(id) {
     '<div class="panel"><h2>' + ic('lock') + '進入與狀態</h2><div class="field"><label for="ePass">進入密語</label><input class="inp" id="ePass" maxlength="30" value="' + esc(b.pass) + '" placeholder="可不填；填了學生要輸入才進得去"></div>' +
     '<div class="field"><span class="flabel">狀態</span><div class="seg" id="eStatus"><button data-v="開放" class="' + (st.status !== '封存' ? 'on' : '') + '">開放</button><button data-v="封存" class="' + (st.status === '封存' ? 'on' : '') + '">封存</button></div>' +
     '<div class="hint">封存後學生看不到，資料都還在試算表，隨時可以改回開放。</div></div></div>' +
+    '<div class="panel"><h2>' + ic('clock') + '定時開關</h2>' +
+    '<div class="field"><label for="eOpen">開放時間</label><input class="inp" type="datetime-local" id="eOpen" value="' + esc(b.openAt || '') + '"></div>' +
+    '<div class="field"><label for="eClose">關閉時間</label><input class="inp" type="datetime-local" id="eClose" value="' + esc(b.closeAt || '') + '"></div>' +
+    '<div class="hint">都可以不填。開放時間前學生進不去；過了關閉時間變成只能看，內容都保留。</div>' +
+    '<button class="btn sm ghost" id="eClearTime" type="button">清掉定時</button></div>' +
     '</div></div><div class="savebar"><button class="btn" id="eCancel">取消</button><button class="btn primary" id="eSave">' + ic('check') + '儲存</button></div></main>';
   const pickOne = (sel, key, after) => $$(sel + ' button', root).forEach(btn => btn.onclick = () => {
     st[key] = btn.dataset.v; $$(sel + ' button', root).forEach(x => x.classList.toggle('on', x === btn)); if (after) after();
@@ -735,6 +1094,7 @@ async function renderEdit(id) {
   pickOne('#eSort', 'sort'); pickOne('#eStatus', 'status'); secWrap();
   const back = () => id ? go('board', id) : go('dash');
   $('#eBack').onclick = back; $('#eCancel').onclick = back;
+  $('#eClearTime').onclick = () => { $('#eOpen').value = ''; $('#eClose').value = ''; };
   $('#eSave').onclick = async ev => {
     const btn = ev.currentTarget; btn.disabled = true;
     const features = {};
@@ -742,7 +1102,8 @@ async function renderEdit(id) {
     try {
       const r = await call('saveBoard', { board: {
         id: b.id, title: $('#eTitle').value, desc: $('#eDesc').value, icon: st.icon, layout: st.layout, sectionsText: $('#eSec').value,
-        sort: st.sort, theme: st.theme, features: features, pass: $('#ePass').value, status: st.status
+        sort: st.sort, theme: st.theme, features: features, pass: $('#ePass').value, status: st.status,
+        openAt: $('#eOpen').value, closeAt: $('#eClose').value
       } });
       toast('已儲存'); go('board', r.id);
     } catch (e) { toast(e.message, true); btn.disabled = false; }
