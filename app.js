@@ -21,6 +21,9 @@ if (S.me && !S.me.code) { S.me = null; store.set('jgp2_me', null); }  // v2.1 �
 
 /* ---------- 圖示 ---------- */
 const ICON = {
+  doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  pdf: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
   heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/>',
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
@@ -355,6 +358,7 @@ function renderBoard() {
       '<button class="btn sm" data-act="newcanvas">' + ic('brush') + '開畫布</button>' +
       '<button class="btn sm" data-act="proj">' + ic('screen') + '投影</button>' +
       '<button class="btn sm" data-act="sort">' + ic('move') + '排序</button>' +
+      '<button class="btn sm" data-act="pdf">' + ic('pdf') + 'PDF</button>' +
       '<button class="btn sm" data-act="csv">' + ic('download') + 'CSV</button><button class="btn sm" data-act="settings">' + ic('gear') + '設定</button>' : '') +
     '<button class="btn sm" data-act="back">' + ic('back') + (T ? '儀表板' : '版面列表') + '</button></div></div>';
   if (!T && b.features.locked) h += '<div class="locked-bar">' + ic('lock') + (b.closed ? '這個版面已經過了關閉時間，現在只能看。' : '老師暫停了這個版面，現在只能看。') + '</div>';
@@ -424,9 +428,9 @@ function cardHtml(p) {
   const cls = 'card' + (p.color ? ' pc-' + p.color : '') + (p.pinned ? ' pinned' : '') + (p.status === '待審核' ? ' pending' : '') + (p.status === '隱藏' ? ' hid' : '');
   let h = '<article class="' + cls + '" data-post="' + esc(p.id) + '" data-i="' + S.data.posts.indexOf(p) + '">';
   h += galleryHtml(p);
-  h += '<div class="cbody"><div class="who">' + avatar(p.author.name, p.author.kind) + '<div><div class="nm">' + authorName(p.author) + '</div><div class="tm">' + relTime(p.time) + '</div></div><span class="sp"></span>' +
+  h += '<div class="cbody"><div class="who">' + avatar(p.author.name, p.author.kind) + '<div><div class="nm">' + authorName(p.author) + '</div><div class="tm">' + relTime(p.time) + (p.edited ? '・已編輯' : '') + '</div></div><span class="sp"></span>' +
     (p.pinned ? '<span class="pill accent">' + ic('pin') + '置頂</span>' : '') + (T ? postMenu(p) : (p.mine && !f.locked ? myMenu(p) : '')) + '</div>' +
-    (p.title ? '<h3>' + esc(p.title) + '</h3>' : '') + (p.body ? '<div class="txt">' + esc(p.body) + '</div>' : '') + linkCard((p.links && p.links.length ? p.links : [p.link]).join('\n')) +
+    (p.title ? '<h3>' + esc(p.title) + '</h3>' : '') + (p.body ? '<div class="txt">' + esc(p.body) + '</div>' : '') + linkCard((p.links && p.links.length ? p.links : [p.link]).join('\n')) + filesHtml(p) +
     (p.canvas ? canvasCardHtml(p.canvas) : '') + feedbackHtml(p.feedback) +
     ((p.status !== '顯示') ? '<div class="badges">' + statusPills(p) + '</div>' : '') + '</div>';
   h += '<div class="cfoot">';
@@ -449,6 +453,7 @@ function cardHtml(p) {
 function postMenu(p) {
   const secs = hasSec(S.data.board.layout) ? S.data.board.sections : [];
   return '<div class="menu-wrap"><button class="btn icon ghost" data-act="menu" aria-label="管理這則貼文">' + ic('more') + '</button><div class="menu hidden">' +
+    (p.kind !== 'canvas' ? '<button data-act="edit" data-id="' + esc(p.id) + '">' + ic('edit') + '編輯貼文</button>' : '') +
     '<div class="lbl">貼文顏色</div>' + swatches(p.color, 'pcolor', p.id) + '<hr>' +
     '<button data-act="fb" data-id="' + esc(p.id) + '">' + ic('star') + '老師回饋</button>' +
     (p.canvas ? '<button data-act="assign" data-id="' + esc(p.canvas.id) + '">' + ic('users') + '改指派的學生</button>' : '') +
@@ -462,6 +467,7 @@ function postMenu(p) {
 
 function myMenu(p) {
   return '<div class="menu-wrap"><button class="btn icon ghost" data-act="menu" aria-label="我的貼文">' + ic('more') + '</button><div class="menu hidden">' +
+    (p.kind !== 'canvas' ? '<button data-act="edit" data-id="' + esc(p.id) + '">' + ic('edit') + '編輯貼文</button>' : '') +
     '<div class="lbl">貼文顏色</div>' + swatches(p.color, 'pcolor', p.id) + '</div></div>';
 }
 
@@ -524,6 +530,9 @@ root.addEventListener('click', async e => {
   if (act === 'newcanvas') return newCanvases();
   if (act === 'proj') return openProjector();
   if (act === 'sort') return openSorter();
+  if (act === 'pdf') return pdfDialog();
+  if (act === 'edit') { const ep = d.posts.find(x => x.id === id); if (ep) composer(ep.section || '', ep); return; }
+  if (act === 'dl') return downloadFile(a.dataset.pid, id, a);
   if (act === 'pcolor') return teacherAct('setPostColor', { postId: id, color: a.dataset.pc, pass: pass }, '已換顏色');
   if (act === 'canvas') return openCanvas(id);
   if (act === 'assign') return assignCanvas(id);
@@ -603,73 +612,212 @@ async function showFull(id) {
   } catch (e) { closeDialog(); toast(e.message, true); }
 }
 
-function composer(section) {
+const FILE_ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.odp,.ods,.txt';
+const FILE_MAX = 10 * 1024 * 1024;
+function fileSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+function filesHtml(p) {
+  if (!p.files || !p.files.length) return '';
+  return '<div class="files">' + p.files.map(f => '<button type="button" class="fchip" data-act="dl" data-pid="' + esc(p.id) + '" data-id="' + esc(f.id) + '"><span class="fi ext-' + esc(f.ext) + '">' + esc((f.ext || '').toUpperCase()) + '</span><span class="fn">' + esc(f.name) + '</span><span class="fs">' + fileSize(f.size) + '</span>' + ic('download') + '</button>').join('') + '</div>';
+}
+function readFileB64(file) {
+  return new Promise((res, rej) => {
+    if (file.size > FILE_MAX) return rej(new Error('「' + file.name + '」超過 10 MB，請換小一點的檔案。'));
+    const r = new FileReader();
+    r.onload = () => res({ name: file.name, size: file.size, data: String(r.result).split(',')[1] || '' });
+    r.onerror = () => rej(new Error('檔案讀不到，請重新選一次。'));
+    r.readAsDataURL(file);
+  });
+}
+async function downloadFile(pid, fid, btn) {
+  if (btn) btn.disabled = true;
+  toast('檔案下載中…');
+  try {
+    const r = await call('getFile', { postId: pid, fileId: fid, pass: S.passes[S.boardId] || '' });
+    const bin = atob(r.data), arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([arr], { type: r.mime }));
+    a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
+    toast('已下載「' + r.name + '」');
+  } catch (e) { toast(e.message, true); }
+  if (btn) btn.disabled = false;
+}
+
+function composer(section, edit) {
   const d = S.data, f = d.board.features, T = d.teacher;
-  const secs = hasSec(d.board.layout) ? d.board.sections : [];
-  const MAXI = 6, MAXL = 5;
-  const images = [];
-  let color = '';
+  const secs = !edit && hasSec(d.board.layout) ? d.board.sections : [];
+  const MAXI = 6, MAXL = 5, MAXF = 3;
+  const images = [], files = [], dropImg = [], dropFile = [];
+  const oldImgs = edit ? (edit.images || []).slice() : [], oldFiles = edit ? (edit.files || []).slice() : [];
+  let color = edit ? (edit.color || '') : '';
   const word = d.board.layout === 'rows' ? '列' : '欄';
-  const o = dialog('<div class="dh"><h2>新增貼文</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
+  const canImg = f.allowImage || T, canLink = f.allowLink || T, canFile = f.allowFile || T;
+  const oldLinks = edit ? (edit.links && edit.links.length ? edit.links : (edit.link ? [edit.link] : [])) : [];
+  const linkInp = v => '<input class="inp lnk" type="url" placeholder="連結 https://…（可不填）" value="' + esc(v || '') + '">';
+  const o = dialog('<div class="dh"><h2>' + (edit ? '編輯貼文' : '新增貼文') + '</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
     (secs.length ? '<div class="field"><label>放在哪一' + word + '</label><div class="seg" id="cpSec">' + secs.map(s => '<button data-s="' + esc(s) + '" class="' + (s === (section || secs[0]) ? 'on' : '') + '">' + esc(s) + '</button>').join('') + '</div></div>' : '') +
-    '<div class="field"><input class="inp" id="cpTitle" maxlength="60" placeholder="標題" style="font-weight:700;font-size:17px"></div>' +
-    '<div class="field"><textarea class="inp" id="cpBody" maxlength="1000" rows="5" placeholder="想說什麼？"></textarea></div>' +
-    ((f.allowImage || T) ? '<div class="field"><div class="pics" id="cpPics"></div><label class="drop" id="cpDrop">' + ic('image') + '<span>選圖片（可一次選多張，最多 ' + MAXI + ' 張）</span><input type="file" id="cpImg" accept="image/*" multiple class="hidden"></label></div>' : '') +
-    ((f.allowLink || T) ? '<div class="field" id="cpLinks"><input class="inp lnk" type="url" placeholder="連結 https://…（可不填）"></div><button type="button" class="btn sm ghost" id="cpMoreLink">' + ic('plus') + '再加一個連結</button>' : '') +
-    '<div class="field" style="margin-top:12px"><label>貼文顏色</label><div id="cpColor">' + swatches('', '', '') + '</div></div>' +
+    '<div class="field"><input class="inp" id="cpTitle" maxlength="60" placeholder="標題" style="font-weight:700;font-size:17px" value="' + esc(edit ? edit.title : '') + '"></div>' +
+    '<div class="field"><textarea class="inp" id="cpBody" maxlength="1000" rows="5" placeholder="想說什麼？">' + esc(edit ? edit.body : '') + '</textarea></div>' +
+    (canImg ? '<div class="field"><div class="pics" id="cpPics"></div><label class="drop" id="cpDrop">' + ic('image') + '<span>選圖片（可一次選多張，最多 ' + MAXI + ' 張）</span><input type="file" id="cpImg" accept="image/*" multiple class="hidden"></label></div>' : '') +
+    (canFile ? '<div class="field"><div id="cpFiles"></div><label class="drop sm" id="cpFDrop">' + ic('doc') + '<span>附檔案（PDF、Word、簡報、Excel，最多 ' + MAXF + ' 個，每個 10 MB 內）</span><input type="file" id="cpFile" accept="' + FILE_ACCEPT + '" multiple class="hidden"></label></div>' : '') +
+    (canLink ? '<div class="field" id="cpLinks">' + (oldLinks.length ? oldLinks.map(linkInp).join('') : linkInp('')) + '</div><button type="button" class="btn sm ghost" id="cpMoreLink">' + ic('plus') + '再加一個連結</button>' : '') +
+    '<div class="field" style="margin-top:12px"><label>貼文顏色</label><div id="cpColor">' + swatches(color, '', '') + '</div></div>' +
     '<div class="upbar hidden" id="cpProg"><i></i><span></span></div>' +
-    '</div><div class="df"><button class="btn" data-x>取消</button><button class="btn primary" id="cpGo">' + ic('send') + '貼上去</button></div>');
+    '</div><div class="df"><button class="btn" data-x>取消</button><button class="btn primary" id="cpGo">' + ic(edit ? 'check' : 'send') + (edit ? '儲存' : '貼上去') + '</button></div>');
   $$('[data-x]', o).forEach(b => b.onclick = closeDialog);
   $$('#cpSec button', o).forEach(b => b.onclick = () => $$('#cpSec button', o).forEach(x => x.classList.toggle('on', x === b)));
   $$('#cpColor .sw', o).forEach(b => b.onclick = () => { color = b.dataset.pc; $$('#cpColor .sw', o).forEach(x => x.classList.toggle('on', x === b)); });
+  const nImg = () => oldImgs.length + images.length, nFile = () => oldFiles.length + files.length;
   const drawPics = () => {
     const box = $('#cpPics', o); if (!box) return;
-    box.innerHTML = images.map((im, i) => '<div class="pic"><img src="data:image/jpeg;base64,' + im.thumb + '" alt="預覽 ' + (i + 1) + '"><button type="button" data-drop="' + i + '" aria-label="拿掉這張">' + ic('x') + '</button></div>').join('');
+    box.innerHTML = oldImgs.map((im, i) => '<div class="pic"><img src="' + (S.imgs[im.thumb] || '') + '" alt="原本的圖 ' + (i + 1) + '"><button type="button" data-dropold="' + i + '" aria-label="拿掉這張">' + ic('x') + '</button></div>').join('') +
+      images.map((im, i) => '<div class="pic"><img src="data:image/jpeg;base64,' + im.thumb + '" alt="預覽 ' + (i + 1) + '"><button type="button" data-drop="' + i + '" aria-label="拿掉這張">' + ic('x') + '</button></div>').join('');
     $$('[data-drop]', box).forEach(b => b.onclick = () => { images.splice(Number(b.dataset.drop), 1); drawPics(); });
-    $('#cpDrop', o).classList.toggle('hidden', images.length >= MAXI);
+    $$('[data-dropold]', box).forEach(b => b.onclick = () => { dropImg.push(oldImgs.splice(Number(b.dataset.dropold), 1)[0]); drawPics(); });
+    $('#cpDrop', o).classList.toggle('hidden', nImg() >= MAXI);
   };
+  const drawFiles = () => {
+    const box = $('#cpFiles', o); if (!box) return;
+    box.innerHTML = oldFiles.map((x, i) => '<div class="fline"><span class="fi ext-' + esc(x.ext) + '">' + esc(x.ext.toUpperCase()) + '</span><span class="fn">' + esc(x.name) + '</span><button type="button" class="iconbtn" data-fold="' + i + '" aria-label="拿掉這個檔案">' + ic('x') + '</button></div>').join('') +
+      files.map((x, i) => '<div class="fline"><span class="fi">' + esc((x.name.split('.').pop() || '').toUpperCase()) + '</span><span class="fn">' + esc(x.name) + '</span><span class="fs">' + fileSize(x.size) + '</span><button type="button" class="iconbtn" data-fnew="' + i + '" aria-label="拿掉這個檔案">' + ic('x') + '</button></div>').join('');
+    $$('[data-fnew]', box).forEach(b => b.onclick = () => { files.splice(Number(b.dataset.fnew), 1); drawFiles(); });
+    $$('[data-fold]', box).forEach(b => b.onclick = () => { dropFile.push(oldFiles.splice(Number(b.dataset.fold), 1)[0]); drawFiles(); });
+    $('#cpFDrop', o).classList.toggle('hidden', nFile() >= MAXF);
+  };
+  drawPics(); drawFiles();
   const fi = $('#cpImg', o);
   if (fi) fi.onchange = async () => {
-    const files = Array.from(fi.files || []);
-    if (images.length + files.length > MAXI) toast('一則貼文最多 ' + MAXI + ' 張，多的先不放。', true);
-    for (const file of files.slice(0, MAXI - images.length)) {
+    const list = Array.from(fi.files || []);
+    if (nImg() + list.length > MAXI) toast('一則貼文最多 ' + MAXI + ' 張，多的先不放。', true);
+    for (const file of list.slice(0, MAXI - nImg())) {
       try { images.push(await readImage(file)); drawPics(); } catch (err) { toast(err.message, true); }
     }
     fi.value = '';
   };
-  const more = $('#cpMoreLink', o);
-  if (more) more.onclick = () => {
-    const n = $$('#cpLinks .lnk', o).length;
-    if (n >= MAXL) return toast('一則貼文最多 ' + MAXL + ' 個連結', true);
-    const inp = document.createElement('input'); inp.className = 'inp lnk'; inp.type = 'url'; inp.placeholder = '連結 https://…';
-    $('#cpLinks', o).appendChild(inp); inp.focus();
-    if (n + 1 >= MAXL) more.classList.add('hidden');
+  const ff = $('#cpFile', o);
+  if (ff) ff.onchange = async () => {
+    const list = Array.from(ff.files || []);
+    if (nFile() + list.length > MAXF) toast('一則貼文最多 ' + MAXF + ' 個檔案，多的先不放。', true);
+    for (const file of list.slice(0, MAXF - nFile())) {
+      if (!/\.(pdf|docx?|pptx?|xlsx?|od[tps]|txt)$/i.test(file.name)) { toast('「' + file.name + '」不是 PDF、Word、簡報或 Excel。', true); continue; }
+      try { files.push(await readFileB64(file)); drawFiles(); } catch (err) { toast(err.message, true); }
+    }
+    ff.value = '';
   };
-  const prog = (i, n) => { const bar = $('#cpProg', o); if (!bar) return; bar.classList.remove('hidden'); $('i', bar).style.width = Math.round(i / n * 100) + '%'; $('span', bar).textContent = '上傳圖片 ' + i + ' / ' + n; };
+  const more = $('#cpMoreLink', o);
+  if (more) {
+    if ($$('#cpLinks .lnk', o).length >= MAXL) more.classList.add('hidden');
+    more.onclick = () => {
+      const n = $$('#cpLinks .lnk', o).length;
+      if (n >= MAXL) return toast('一則貼文最多 ' + MAXL + ' 個連結', true);
+      $('#cpLinks', o).insertAdjacentHTML('beforeend', linkInp(''));
+      $$('#cpLinks .lnk', o)[n].focus();
+      if (n + 1 >= MAXL) more.classList.add('hidden');
+    };
+  }
+  const prog = (i, n, what) => { const bar = $('#cpProg', o); if (!bar) return; bar.classList.remove('hidden'); $('i', bar).style.width = Math.round(i / n * 100) + '%'; $('span', bar).textContent = '上傳' + what + ' ' + i + ' / ' + n; };
   $('#cpGo', o).onclick = async ev => {
     const btn = ev.currentTarget; btn.disabled = true;
     const on = $('#cpSec button.on', o);
     const links = $$('#cpLinks .lnk', o).map(x => x.value.trim()).filter(Boolean);
     const pass = S.passes[d.board.id] || '';
-    let r;
+    const title = $('#cpTitle', o).value, body = $('#cpBody', o).value;
+    let pid, pending = false, rest = images.slice();
     try {
-      if (images.length) prog(0, images.length);
-      r = await call('createPost', {
-        boardId: d.board.id, pass: pass, section: on ? on.dataset.s : '',
-        title: $('#cpTitle', o).value, body: $('#cpBody', o).value, links: links, color: color, image: images[0] || null
-      });
+      if (edit) {
+        const r = await call('editPost', { postId: edit.id, title: title, body: body, links: links, color: color, pass: pass });
+        pid = edit.id; pending = r.pending;
+        for (const im of dropImg) await call('removePostMedia', { postId: pid, kind: 'image', id: im.thumb, pass: pass });
+        for (const x of dropFile) await call('removePostMedia', { postId: pid, kind: 'file', id: x.id, pass: pass });
+      } else {
+        if (!title.trim() && !body.trim() && !links.length && !images.length && files.length) throw new Error('有附檔案的話，請寫個標題或一句說明。');
+        if (images.length) prog(0, images.length, '圖片');
+        const r = await call('createPost', { boardId: d.board.id, pass: pass, section: on ? on.dataset.s : '', title: title, body: body, links: links, color: color, image: images[0] || null });
+        pid = r.id; pending = r.pending; rest = images.slice(1);
+      }
     } catch (err) { toast(err.message, true); btn.disabled = false; return; }
     let failed = 0;
-    for (let i = 1; i < images.length; i++) {
-      prog(i, images.length);
-      try { await call('addPostImage', { postId: r.id, image: images[i], pass: pass }); } catch (err) { failed++; }
+    const total = images.length;
+    for (let i = 0; i < rest.length; i++) {
+      prog(total - rest.length + i, total, '圖片');
+      try { await call('addPostImage', { postId: pid, image: rest[i], pass: pass }); } catch (err) { failed++; }
     }
-    if (images.length) prog(images.length, images.length);
+    for (let i = 0; i < files.length; i++) {
+      prog(i, files.length, '檔案');
+      try { await call('addPostFile', { postId: pid, file: { name: files[i].name, data: files[i].data }, pass: pass }); } catch (err) { failed++; toast(err.message, true); }
+    }
     closeDialog();
-    toast(failed ? '貼文送出了，但有 ' + failed + ' 張圖沒傳上去，可以再補。' : (r.pending ? '送出了！老師核准後同學就看得到。' : '貼文送出了！'), !!failed);
+    toast(failed ? '貼文存好了，但有 ' + failed + ' 個圖片或檔案沒傳上去，可以再編輯補上。' : (pending ? '送出了！老師核准後同學就看得到。' : (edit ? '貼文改好了！' : '貼文送出了！')), !!failed);
     await reloadNow();
   };
   $('#cpTitle', o).focus();
+}
+
+/* ---------- v2.5：匯出 PDF（瀏覽器列印存成 PDF） ---------- */
+function pdfDialog() {
+  const o = dialog('<div class="dh"><h2>' + ic('pdf') + ' 匯出 PDF</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
+    '<label class="switch-row"><span>放進留言</span><span class="switch"><input type="checkbox" id="pdfCm" checked><i></i></span></label>' +
+    '<label class="switch-row"><span>放進圖片</span><span class="switch"><input type="checkbox" id="pdfImg" checked><i></i></span></label>' +
+    '<label class="switch-row"><span>顯示學生姓名</span><span class="switch"><input type="checkbox" id="pdfName" checked><i></i></span></label>' +
+    '<p class="hint">按「產生」後會跳出列印視窗，目的地選「儲存為 PDF」。只會放已顯示的貼文和留言。</p></div>' +
+    '<div class="df"><button class="btn" data-x>取消</button><button class="btn primary" id="pdfGo">' + ic('pdf') + '產生</button></div>');
+  $$('[data-x]', o).forEach(x => x.onclick = closeDialog);
+  $('#pdfGo', o).onclick = async ev => {
+    ev.currentTarget.disabled = true;
+    const opt = { comments: $('#pdfCm', o).checked, images: $('#pdfImg', o).checked, names: $('#pdfName', o).checked };
+    closeDialog();
+    await exportPdf(opt);
+  };
+}
+async function exportPdf(opt) {
+  const d = S.data, b = d.board;
+  const posts = d.posts.filter(p => p.status === '顯示');
+  if (!posts.length) return toast('還沒有可以匯出的貼文', true);
+  if (opt.images) {
+    const want = [];
+    posts.forEach(p => (p.images || []).forEach(x => { if (!S.imgs[x.thumb] && want.indexOf(x.thumb) < 0) want.push(x.thumb); }));
+    if (want.length) toast('整理圖片中…');
+    for (let i = 0; i < want.length; i += 12) {
+      try { const got = await call('getImages', { boardId: b.id, ids: want.slice(i, i + 12), pass: S.passes[b.id] || '' }); Object.keys(got).forEach(k => { if (got[k]) S.imgs[k] = got[k]; }); } catch (e) { /* 讀不到的圖就略過 */ }
+    }
+  }
+  const who = a => a.kind === 'teacher' ? '老師' : (opt.names ? esc(a.name) + (a.cls ? '（' + esc(a.cls) + '）' : '') : '學生');
+  const post = p => {
+    let h = '<div class="pp' + (p.color ? ' pc-' + p.color : '') + '"><div class="pm">' + who(p.author) + '・' + esc(p.time.slice(0, 16)) + (p.edited ? '・已編輯' : '') + '</div>' +
+      (p.title ? '<h3>' + esc(p.title) + '</h3>' : '') + (p.body ? '<div class="pb">' + esc(p.body) + '</div>' : '');
+    const links = p.links && p.links.length ? p.links : (p.link ? [p.link] : []);
+    if (links.length) h += '<div class="pl">' + links.map(esc).join('<br>') + '</div>';
+    if (opt.images) {
+      const ims = (p.images || []).map(x => S.imgs[x.thumb]).filter(Boolean);
+      if (p.canvas) { const cv = $('[data-post="' + p.id + '"] canvas'); try { if (cv) ims.push(cv.toDataURL('image/jpeg', .85)); } catch (e) { /* 略過 */ } }
+      if (ims.length) h += '<div class="pi n' + Math.min(ims.length, 3) + '">' + ims.map(u => '<img src="' + u + '" alt="">').join('') + '</div>';
+    }
+    if (p.files && p.files.length) h += '<div class="pf">附件：' + p.files.map(f => esc(f.name)).join('、') + '</div>';
+    if (p.feedback) { const st = STICKERS.find(x => x.key === p.feedback.s); h += '<div class="pfb">老師回饋：' + (st ? st.emoji + ' ' + esc(st.label) : '') + (st && p.feedback.t ? '，' : '') + esc(p.feedback.t || '') + '</div>'; }
+    if (opt.comments) {
+      const cm = p.comments.filter(c => c.status === '顯示');
+      if (cm.length) h += '<div class="pc">' + cm.map(c => '<div><b>' + who(c.author) + '：</b>' + esc(c.body) + (c.link ? ' ' + esc(c.link) : '') + '</div>').join('') + '</div>';
+    }
+    return h + '</div>';
+  };
+  const today = new Date();
+  let html = '<div class="ph"><div class="pt">' + esc(b.icon) + ' ' + esc(b.title) + '</div>' + (b.desc ? '<div class="pd">' + esc(b.desc) + '</div>' : '') +
+    '<div class="pm">' + today.getFullYear() + '/' + (today.getMonth() + 1) + '/' + today.getDate() + ' 匯出・' + posts.length + ' 則貼文</div></div>';
+  if (hasSec(b.layout) && b.sections.length) {
+    b.sections.forEach((sc, i) => {
+      const list = posts.filter(p => p.section === sc || (i === 0 && b.sections.indexOf(p.section) < 0));
+      if (list.length) html += '<h2 class="psec">' + esc(sc) + '</h2>' + list.map(post).join('');
+    });
+  } else html += posts.map(post).join('');
+  let area = $('#printArea');
+  if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
+  area.innerHTML = html;
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  await new Promise(r => setTimeout(r, 300));
+  try { window.print(); } catch (e) { toast('這台裝置不能直接列印，請改用電腦。', true); }
+  setTimeout(done, 60000);
 }
 
 /* ---------- v2.4：老師手動排序 ---------- */

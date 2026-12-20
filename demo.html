@@ -403,6 +403,43 @@ details.arch > summary small { font-weight: 400; color: var(--muted); font-size:
 .srt .sa { font-size: 12px; color: var(--muted); }
 .srt.ghost { opacity: .4; }
 .sh { font-weight: 700; margin: 6px 2px 4px; }
+
+/* v2.5 檔案、編輯、PDF */
+.files { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.fchip { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 1px solid var(--line); background: rgba(255,255,255,.75); border-radius: 12px; padding: 8px 10px; font: inherit; color: var(--ink); cursor: pointer; }
+.fchip:hover { background: var(--accent-soft); }
+.fchip svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.fi { flex: none; font-size: 10px; font-weight: 800; color: #fff; background: #64748b; border-radius: 6px; padding: 3px 5px; min-width: 34px; text-align: center; }
+.fi.ext-pdf { background: #dc2626; } .fi.ext-doc, .fi.ext-docx, .fi.ext-odt { background: #2563eb; }
+.fi.ext-ppt, .fi.ext-pptx, .fi.ext-odp { background: #ea580c; } .fi.ext-xls, .fi.ext-xlsx, .fi.ext-ods { background: #16a34a; }
+.fn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.fs { flex: none; font-size: 12px; color: var(--muted); }
+.fline { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px dashed var(--line); }
+.drop.sm { padding: 10px; font-size: 14px; }
+#printArea { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body.printing > *:not(#printArea) { display: none !important; }
+  body.printing { background: #fff !important; }
+  body.printing #printArea { display: block; color: #111; font-size: 11pt; line-height: 1.5; }
+  #printArea .ph { border-bottom: 2px solid #333; padding-bottom: 6pt; margin-bottom: 10pt; }
+  #printArea .pt { font-size: 18pt; font-weight: 800; }
+  #printArea .pd { margin-top: 2pt; color: #333; }
+  #printArea .pm { font-size: 9pt; color: #666; }
+  #printArea .psec { font-size: 13pt; margin: 12pt 0 6pt; padding: 3pt 8pt; background: #eef1f6; border-radius: 4pt; }
+  #printArea .pp { border: 1px solid #ccc; border-left: 5pt solid #ccc; border-radius: 4pt; padding: 7pt 9pt; margin: 0 0 8pt; break-inside: avoid; }
+  #printArea .pp.pc-red { border-left-color: #f08a85; } #printArea .pp.pc-orange { border-left-color: #f5a95b; } #printArea .pp.pc-yellow { border-left-color: #e8c93a; }
+  #printArea .pp.pc-green { border-left-color: #6cc684; } #printArea .pp.pc-teal { border-left-color: #5cc4b8; } #printArea .pp.pc-blue { border-left-color: #6f9ff0; }
+  #printArea .pp.pc-purple { border-left-color: #a588e8; } #printArea .pp.pc-pink { border-left-color: #ee86bd; }
+  #printArea h3 { font-size: 12.5pt; margin: 2pt 0; }
+  #printArea .pb { white-space: pre-wrap; }
+  #printArea .pl { font-size: 9pt; color: #1d4ed8; word-break: break-all; margin-top: 3pt; }
+  #printArea .pi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4pt; margin-top: 5pt; }
+  #printArea .pi.n1 { grid-template-columns: 1fr; } #printArea .pi.n2 { grid-template-columns: 1fr 1fr; }
+  #printArea .pi img { width: 100%; max-height: 70mm; object-fit: contain; border-radius: 3pt; }
+  #printArea .pf, #printArea .pfb { font-size: 9.5pt; margin-top: 3pt; }
+  #printArea .pc { margin-top: 5pt; padding-top: 4pt; border-top: 1px dashed #bbb; font-size: 9.5pt; }
+}
 </style>
 </head>
 <body>
@@ -454,6 +491,6 @@ details.arch > summary small { font-weight: 400; color: var(--muted); font-size:
 </script>
 <script src="qrcode.js?v=1"></script>
 <script src="sortable.js?v=1"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
