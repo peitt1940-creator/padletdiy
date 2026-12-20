@@ -399,6 +399,7 @@ details.arch > summary small { font-weight: 400; color: var(--muted); font-size:
       case 'dashboard': data = D.teacher.dashboard; break;
       case 'getBoardSettings': data = D.teacher.settings[req.boardId]; break;
       case 'logout': data = true; break;
+      case 'roster': data = []; [['601', ['王小明', '李大華', '陳小美']], ['502', ['林志豪', '張雅婷']]].forEach(function (g) { g[1].forEach(function (n, i) { data.push({ sid: D.student.init.classes[g[0]][i].sid, cls: g[0], name: n }); }); }); break;
       default: err = '這是預覽版，不能送出或修改資料。';
     }
     return new Promise(function (res) { setTimeout(function () { res({ json: function () { return Promise.resolve(err ? { ok: false, error: err } : { ok: true, data: data }); } }); }, 150); });
