@@ -703,7 +703,7 @@ async function copyBoard(id) {
   try {
     const b = await call('getBoardSettings', { boardId: id });
     const r = await call('saveBoard', { board: { title: (b.title + '（複製）').slice(0, 60), desc: b.desc, icon: b.icon, layout: b.layout, sectionsText: b.sectionsText,
-      sort: b.sort, theme: b.theme, features: b.features, pass: b.pass, status: '開放', openAt: '', closeAt: '' } });
+      sort: b.sort, theme: b.theme, features: b.features, pass: b.pass, status: '開放', openAt: '', closeAt: '', audience: audOut(audState(b.audience)) } });
     toast('已複製設定，貼文不會帶過去。改個名字吧！');
     go('edit', r.id);
   } catch (e) { toast(e.message, true); }
@@ -881,6 +881,49 @@ function openCanvas(id) {
   sync(false).catch(e => toast(e.message, true)).then(() => { C.timer = setTimeout(tick, 2500); });
 }
 
+/* ---------- v2.3：開放對象 ---------- */
+function audState(a) {
+  if (!a || a.all) return { mode: 'all', cls: [], sids: [] };
+  return { mode: 'some', cls: (a.cls || []).slice(), sids: (a.sids || []).slice() };
+}
+function audOut(st) { return st.mode === 'all' ? { all: true } : { cls: st.cls, sids: st.sids }; }
+function audSees(st, r) { return st.mode === 'all' || st.cls.indexOf(r.cls) >= 0 || st.sids.indexOf(r.sid) >= 0; }
+function audPill(a) { return a && !a.all ? '<span class="pill">' + ic('users') + '開放 ' + a.count + ' 人</span>' : ''; }
+function gradeOf(cls) { const m = /^([1-6])\d{2}$/.exec(cls); return m ? m[1] : ''; }
+const GRADE_NAME = { 1: '一年級', 2: '二年級', 3: '三年級', 4: '四年級', 5: '五年級', 6: '六年級' };
+async function boardRoster(boardId) {
+  const [roster, b] = await Promise.all([call('roster'), call('getBoardSettings', { boardId: boardId })]);
+  const st = audState(b.audience);
+  return roster.filter(r => audSees(st, r));
+}
+function audPicker(roster, st) {
+  const by = {}, order = [];
+  roster.forEach(r => { if (!by[r.cls]) { by[r.cls] = []; order.push(r.cls); } by[r.cls].push(r); });
+  const grades = [...new Set(order.map(gradeOf).filter(Boolean))].sort();
+  const draw = () => {
+    $$('#eAud button', root).forEach(x => x.classList.toggle('on', x.dataset.v === st.mode));
+    const box = $('#eAudPick', root), hint = $('#eAudHint', root);
+    const n = roster.filter(r => audSees(st, r)).length;
+    if (st.mode === 'all') { box.innerHTML = ''; hint.textContent = '名單上 ' + roster.length + ' 位學生都看得到這個版面。'; return; }
+    box.innerHTML = (grades.length > 1 ? '<div class="chiprow"><span class="cl">年級</span>' + grades.map(g => {
+      const cs = order.filter(c => gradeOf(c) === g);
+      return '<button type="button" class="chip grade' + (cs.every(c => st.cls.indexOf(c) >= 0) ? ' on' : '') + '" data-g="' + g + '">' + GRADE_NAME[g] + '</button>';
+    }).join('') + '</div>' : '') +
+      order.map(c => '<div class="chiprow"><button type="button" class="chip cls' + (st.cls.indexOf(c) >= 0 ? ' on' : '') + '" data-c="' + esc(c) + '">' + esc(c) + ' 整班</button>' +
+        by[c].map(r => { const whole = st.cls.indexOf(c) >= 0; return '<button type="button" class="chip' + (whole || st.sids.indexOf(r.sid) >= 0 ? ' on' : '') + (whole ? ' dim' : '') + '" data-sid="' + esc(r.sid) + '"' + (whole ? ' disabled' : '') + '>' + esc(r.name) + '</button>'; }).join('') + '</div>').join('');
+    hint.textContent = n ? '共 ' + n + ' 位學生看得到。勾「整班」之後，名單上新加進這班的學生也看得到。' : '還沒勾任何人，至少勾一班或一位學生。';
+    $$('[data-g]', box).forEach(x => x.onclick = () => {
+      const cs = order.filter(c => gradeOf(c) === x.dataset.g), on = cs.every(c => st.cls.indexOf(c) >= 0);
+      cs.forEach(c => { const k = st.cls.indexOf(c); if (on && k >= 0) st.cls.splice(k, 1); if (!on && k < 0) st.cls.push(c); });
+      draw();
+    });
+    $$('[data-c]', box).forEach(x => x.onclick = () => { const k = st.cls.indexOf(x.dataset.c); if (k >= 0) st.cls.splice(k, 1); else st.cls.push(x.dataset.c); draw(); });
+    $$('[data-sid]', box).forEach(x => x.onclick = () => { const k = st.sids.indexOf(x.dataset.sid); if (k >= 0) st.sids.splice(k, 1); else st.sids.push(x.dataset.sid); draw(); });
+  };
+  $$('#eAud button', root).forEach(x => x.onclick = () => { st.mode = x.dataset.v; draw(); });
+  draw();
+}
+
 function rosterChips(roster, picked) {
   const by = {}, order = [];
   roster.forEach(r => { if (!by[r.cls]) { by[r.cls] = []; order.push(r.cls); } by[r.cls].push(r); });
@@ -889,7 +932,7 @@ function rosterChips(roster, picked) {
 
 async function newCanvases() {
   let roster = [];
-  try { roster = await call('roster'); } catch (e) { return toast(e.message, true); }
+  try { roster = await boardRoster(S.data.board.id); } catch (e) { return toast(e.message, true); }
   const b = S.data.board;
   const groups = [];
   const ensure = n => { while (groups.length < n) groups.push({ name: '', sids: [] }); groups.length = n; };
@@ -931,7 +974,7 @@ async function newCanvases() {
 async function assignCanvas(cid) {
   const p = S.data.posts.find(x => x.canvas && x.canvas.id === cid); if (!p) return;
   let roster = [];
-  try { roster = await call('roster'); } catch (e) { return toast(e.message, true); }
+  try { roster = await boardRoster(S.data.board.id); } catch (e) { return toast(e.message, true); }
   const picked = p.canvas.assigned.map(x => x.sid).filter(Boolean);
   const o = dialog('<div class="dh"><h2>' + ic('users') + ' 改指派的學生</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
     '<p class="sub" style="margin:0 0 10px">' + esc(p.title) + '</p>' + rosterChips(roster, picked) + '</div>' +
@@ -1011,7 +1054,7 @@ async function renderDash() {
     const feats = Object.keys(FEAT_SHORT).filter(k => b.features[k]).map(k => '<span class="pill">' + FEAT_SHORT[k] + '</span>').join('') +
       (b.features.needApproval ? '<span class="pill warn">要審核</span>' : '') + (b.features.locked ? '<span class="pill warn">暫停投稿</span>' : '') +
       (!b.features.showName ? '<span class="pill">同學間匿名</span>' : '') + (!b.features.seeOthers ? '<span class="pill">看不到同學</span>' : '') +
-      (b.needsPass ? '<span class="pill">' + ic('lock') + '密語</span>' : '') + schedPill(b);
+      (b.needsPass ? '<span class="pill">' + ic('lock') + '密語</span>' : '') + schedPill(b) + audPill(b.audience);
     return '<div class="tile' + (b.status === '封存' ? ' archived' : '') + '" data-theme="' + esc(b.theme) + '"><div class="cover"><span class="emoji">' + esc(b.icon) + '</span>' +
       (b.pending ? '<span class="pill warn">待審核 ' + b.pending + '</span>' : (b.today ? '<span class="pill ok">今天 +' + b.today + '</span>' : '')) + '</div>' +
       '<div class="tb"><h3>' + esc(b.title) + '</h3><div class="desc">' + esc(b.desc || '（沒有說明）') + '</div>' +
@@ -1059,8 +1102,11 @@ async function renderEdit(id) {
     root.innerHTML = '<main>' + loading() + '</main>';
     try { b = await call('getBoardSettings', { boardId: id }); } catch (e) { root.innerHTML = '<main><div class="empty">' + esc(e.message) + '</div></main>'; return; }
   }
+  let roster = [];
+  try { roster = await call('roster'); } catch (e) { roster = []; }
   if (S.view !== 'edit') return;
   setTheme(b.theme);
+  const aud = audState(b.audience);
   const st = { icon: b.icon, layout: b.layout, theme: b.theme, sort: b.sort, status: b.status };
   const groups = {};
   S.cfg.features.forEach(x => (groups[x.group] = groups[x.group] || []).push(x));
@@ -1085,6 +1131,8 @@ async function renderEdit(id) {
     '<div class="field"><label for="eClose">關閉時間</label><input class="inp" type="datetime-local" id="eClose" value="' + esc(b.closeAt || '') + '"></div>' +
     '<div class="hint">都可以不填。開放時間前學生進不去；過了關閉時間變成只能看，內容都保留。</div>' +
     '<button class="btn sm ghost" id="eClearTime" type="button">清掉定時</button></div>' +
+    '<div class="panel"><h2>' + ic('users') + '開放對象</h2><div class="seg" id="eAud"><button data-v="all">全部學生</button><button data-v="some">指定班級或學生</button></div>' +
+    '<div id="eAudPick" style="margin-top:10px"></div><div class="hint" id="eAudHint"></div></div>' +
     '</div></div><div class="savebar"><button class="btn" id="eCancel">取消</button><button class="btn primary" id="eSave">' + ic('check') + '儲存</button></div></main>';
   const pickOne = (sel, key, after) => $$(sel + ' button', root).forEach(btn => btn.onclick = () => {
     st[key] = btn.dataset.v; $$(sel + ' button', root).forEach(x => x.classList.toggle('on', x === btn)); if (after) after();
@@ -1095,6 +1143,7 @@ async function renderEdit(id) {
   const back = () => id ? go('board', id) : go('dash');
   $('#eBack').onclick = back; $('#eCancel').onclick = back;
   $('#eClearTime').onclick = () => { $('#eOpen').value = ''; $('#eClose').value = ''; };
+  audPicker(roster, aud);
   $('#eSave').onclick = async ev => {
     const btn = ev.currentTarget; btn.disabled = true;
     const features = {};
@@ -1103,7 +1152,7 @@ async function renderEdit(id) {
       const r = await call('saveBoard', { board: {
         id: b.id, title: $('#eTitle').value, desc: $('#eDesc').value, icon: st.icon, layout: st.layout, sectionsText: $('#eSec').value,
         sort: st.sort, theme: st.theme, features: features, pass: $('#ePass').value, status: st.status,
-        openAt: $('#eOpen').value, closeAt: $('#eClose').value
+        openAt: $('#eOpen').value, closeAt: $('#eClose').value, audience: audOut(aud)
       } });
       toast('已儲存'); go('board', r.id);
     } catch (e) { toast(e.message, true); btn.disabled = false; }
