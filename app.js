@@ -17,6 +17,7 @@ const S = {
   cfg: null, me: store.get('jgp2_me', null), token: store.get('jgp2_token', ''), passes: store.get('jgp2_pass', {}),
   view: '', boardId: '', data: null, sig: '', pending: null, imgs: {}, loadingImgs: {}, drafts: {}, expanded: {}, poll: null
 };
+if (S.me && !S.me.code) { S.me = null; store.set('jgp2_me', null); }  // v2.1 起學生要登入碼，舊的記憶清掉
 
 /* ---------- 圖示 ---------- */
 const ICON = {
@@ -95,13 +96,17 @@ function boardLink(id) { return location.origin + location.pathname + '?b=' + id
 
 async function call(action, payload) {
   if (!CFG.API_URL) throw new Error('後端網址還沒設定。');
-  const req = Object.assign({ action: action, token: S.token || '', student: S.me ? { sid: S.me.sid } : null }, payload || {});
+  const req = Object.assign({ action: action, token: S.token || '', student: S.me ? { sid: S.me.sid, code: S.me.code || '' } : null }, payload || {});
   let res;
   try { res = await fetch(CFG.API_URL, { method: 'POST', body: JSON.stringify(req), redirect: 'follow' }); }
   catch (e) { throw new Error('連線失敗，請檢查網路後再試一次。'); }
   let r;
   try { r = await res.json(); } catch (e) { throw new Error('伺服器回應看不懂，請稍後再試。'); }
-  if (!r || !r.ok) throw new Error(r && r.error ? r.error : '伺服器沒有回應，請再試一次。');
+  if (!r || !r.ok) {
+    const msg = r && r.error ? r.error : '伺服器沒有回應，請再試一次。';
+    if (action !== 'studentLogin' && S.me && !S.token && /登入碼|名單上找不到/.test(msg)) { S.me = null; store.set('jgp2_me', null); setTimeout(() => go('home'), 0); }
+    throw new Error(msg);
+  }
   return r.data;
 }
 
@@ -207,15 +212,37 @@ function renderPicker() {
     $$('[data-cls]', root).forEach(b => b.classList.toggle('on', b.dataset.cls === cls));
     $('#names').innerHTML = (S.cfg.classes[cls] || []).map(s =>
       '<button data-sid="' + esc(s.sid) + '" data-m="' + esc(s.masked) + '">' + avatar(s.masked, 'student', 'lg') + '<span>' + esc(s.masked) + '</span></button>').join('');
-    $$('[data-sid]', root).forEach(b => b.onclick = () => {
-      S.me = { sid: b.dataset.sid, cls: cls, masked: b.dataset.m };
-      store.set('jgp2_me', S.me);
-      toast('嗨！' + S.me.masked);
-      if (BOOT.b) go('board', BOOT.b); else go('home');
-    });
+    $$('[data-sid]', root).forEach(b => b.onclick = () => askCode({ sid: b.dataset.sid, cls: cls, masked: b.dataset.m }));
   };
   $$('[data-cls]', root).forEach(b => b.onclick = () => pick(b.dataset.cls));
   if (classes.length === 1) pick(classes[0]);
+}
+
+/* ---------- 學生登入碼 ---------- */
+function askCode(who) {
+  const o = dialog('<div class="dh">' + avatar(who.masked, 'student') + '<h2>' + esc(who.cls) + '・' + esc(who.masked) + '</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div>' +
+    '<div class="db"><input class="inp code-inp" type="password" id="codeIn" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="輸入 4 位數登入碼" autocomplete="off">' +
+    '<p class="sub" style="margin:8px 0 0;font-size:13px">登入碼是老師發給你的 4 個數字。這台裝置會記住你，用公用平板記得按「換人」。</p></div>' +
+    '<div class="df"><button class="btn" data-x>取消</button><button class="btn primary" id="codeGo">進入</button></div>');
+  $$('[data-x]', o).forEach(b => b.onclick = closeDialog);
+  const inp = $('#codeIn');
+  inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); });
+  const goIn = async () => {
+    const code = inp.value.trim();
+    if (code.length !== 4) { toast('登入碼是 4 個數字。', true); return inp.focus(); }
+    const btn = $('#codeGo'); btn.disabled = true;
+    try {
+      await call('studentLogin', { student: { sid: who.sid, code: code } });
+      S.me = { sid: who.sid, cls: who.cls, masked: who.masked, code: code };
+      store.set('jgp2_me', S.me);
+      closeDialog();
+      toast('嗨！' + S.me.masked);
+      if (BOOT.b) go('board', BOOT.b); else go('home');
+    } catch (e) { toast(e.message, true); btn.disabled = false; inp.value = ''; inp.focus(); }
+  };
+  $('#codeGo').onclick = goIn;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') goIn(); });
+  inp.focus();
 }
 
 /* ---------- 老師登入 ---------- */
@@ -260,7 +287,7 @@ async function loadBoard(first) {
   } catch (e) {
     if (S.view !== 'board' || S.boardId !== id) return;
     if (/密語/.test(e.message)) { delete S.passes[id]; store.set('jgp2_pass', S.passes); return askPass(id, first ? '' : e.message); }
-    if (/名單上找不到|登入已過期/.test(e.message)) {
+    if (/名單上找不到|登入碼|登入已過期/.test(e.message)) {
       if (/登入已過期/.test(e.message)) { S.token = ''; store.set('jgp2_token', null); }
       else { S.me = null; store.set('jgp2_me', null); }
       toast(e.message, true); return go('home');

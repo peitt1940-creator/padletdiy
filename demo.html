@@ -320,7 +320,7 @@ textarea.inp { resize: vertical; min-height: 84px; }
   try { Object.defineProperty(window, 'localStorage', { value: fake, configurable: true }); } catch (e) {}
   var first = D.student.init.classes['601'][0];
   if (role === 'teacher') fake.setItem('jgp2_token', JSON.stringify('demo'));
-  else fake.setItem('jgp2_me', JSON.stringify({ sid: first.sid, cls: '601', masked: first.masked }));
+  else fake.setItem('jgp2_me', JSON.stringify({ sid: first.sid, cls: '601', masked: first.masked, code: '0000' }));
   window.PADLET_CONFIG = { API_URL: 'demo' };
   window.fetch = function (url, opt) {
     var req = JSON.parse(opt.body), data, err;
@@ -329,6 +329,7 @@ textarea.inp { resize: vertical; min-height: 84px; }
       case 'init': data = D.student.init; break;
       case 'listBoards': data = D.student.listBoards; break;
       case 'checkToken': data = true; break;
+      case 'studentLogin': data = { sid: req.student.sid }; break;
       case 'getBoard': data = boards[req.boardId]; if (!data) err = '找不到這個版面。'; break;
       case 'getImages': data = {}; (req.ids || []).forEach(function (i) { data[i] = D.images[i] || ''; }); break;
       case 'dashboard': data = D.teacher.dashboard; break;
@@ -346,6 +347,6 @@ textarea.inp { resize: vertical; min-height: 84px; }
   });
 })();
 </script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
