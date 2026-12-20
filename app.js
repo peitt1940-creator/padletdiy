@@ -81,7 +81,7 @@ function avatar(name, kind, size) {
 }
 function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
-function pathOf(u) { try { const x = new URL(u); return decodeURIComponent(x.pathname + x.search).slice(0, 80); } catch (e) { return ''; } }
+function pathOf(u) { try { const x = new URL(u); const s = decodeURIComponent(x.pathname + x.search); return s === '/' ? '開啟網站' : s.slice(0, 80); } catch (e) { return ''; } }
 function linkCard(u) {
   if (!safeUrl(u)) return '';
   return '<a class="linkcard" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><span class="lk">' + ic('link') + '</span><span class="lt"><div class="lh">' + esc(hostOf(u)) + '</div><div class="lp">' + esc(pathOf(u) || u) + '</div></span></a>';
