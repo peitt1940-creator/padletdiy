@@ -49,6 +49,8 @@ const ICON = {
   layout: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   board: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4"/>',
+  archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>'
 };
 const ic = n => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>';
@@ -116,7 +118,7 @@ function dialog(html, cls) {
   const o = document.createElement('div');
   o.className = 'overlay' + (cls ? ' ' + cls : '');
   o.id = 'overlay';
-  o.innerHTML = cls === 'lightbox' ? html : '<div class="dialog" role="dialog" aria-modal="true">' + html + '</div>';
+  o.innerHTML = (cls === 'lightbox' || cls === 'qrstage') ? html : '<div class="dialog" role="dialog" aria-modal="true">' + html + '</div>';
   o.addEventListener('click', e => { if (e.target === o) closeDialog(); });
   document.body.appendChild(o);
   return o;
@@ -323,7 +325,7 @@ function renderBoard() {
     (b.desc ? '<div class="bdesc">' + esc(b.desc) + '</div>' : '') +
     '<div class="meta-line"><span>' + ic('layout') + layoutName(b.layout) + '</span><span>' + ic('board') + d.posts.length + ' 則貼文</span><span>' + ic('chat') + nComments + ' 則留言</span>' +
     (T && b.status === '封存' ? '<span class="pill off">已封存</span>' : '') + '</div></div>' +
-    '<div class="tools">' + (T ? '<button class="btn sm" data-act="link">' + ic('share') + '學生連結</button><button class="btn sm" data-act="csv">' + ic('download') + 'CSV</button><button class="btn sm" data-act="settings">' + ic('gear') + '設定</button>' : '') +
+    '<div class="tools">' + (T ? '<button class="btn sm" data-act="link">' + ic('qr') + 'QR code</button><button class="btn sm" data-act="csv">' + ic('download') + 'CSV</button><button class="btn sm" data-act="settings">' + ic('gear') + '設定</button>' : '') +
     '<button class="btn sm" data-act="back">' + ic('back') + (T ? '儀表板' : '版面列表') + '</button></div></div>';
   if (!T && b.features.locked) h += '<div class="locked-bar">' + ic('lock') + '老師暫停了投稿，現在只能看。</div>';
   if (b.layout === 'columns') {
@@ -475,7 +477,7 @@ root.addEventListener('click', async e => {
   if (act === 'refresh' && S.pending) { S.data = S.pending.data; S.sig = S.pending.sig; S.pending = null; return renderBoard(); }
   if (act === 'back') return go(d.teacher ? 'dash' : 'home');
   if (act === 'settings') return go('edit', d.board.id);
-  if (act === 'link') return showLink(d.board.id);
+  if (act === 'link') return showLink(d.board.id, d.board.title);
   if (act === 'csv') return downloadCsv(d.board.id);
   if (act === 'new') return composer(a.dataset.sec || '');
   if (act === 'expand') { S.expanded[id] = true; return renderBoard(); }
@@ -584,16 +586,46 @@ function composer(section) {
   $('#cpTitle', o).focus();
 }
 
-function showLink(id) {
-  const url = boardLink(id);
-  const o = dialog('<div class="dh"><h2>學生連結</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db"><p class="sub" style="margin:0 0 10px">學生打開這個連結、選好自己的名字，就會直接進到這個版面。</p>' +
-    '<input class="inp" id="lnk" readonly value="' + esc(url) + '"></div><div class="df"><button class="btn" data-x>關閉</button><button class="btn primary" id="lnkCopy">複製連結</button></div>');
+function qrSvg(text) {
+  if (typeof qrcode !== 'function') return '';
+  try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
+  catch (e) { return ''; }
+}
+function showLink(id, title) {
+  const url = boardLink(id), svg = qrSvg(url);
+  const o = dialog('<div class="dh"><h2>' + ic('qr') + ' 學生掃碼進入</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
+    (title ? '<p style="margin:0 0 8px;font-weight:700">' + esc(title) + '</p>' : '') +
+    (svg ? '<div class="qrbox">' + svg + '</div>' : '<p class="sub">QR code 沒有載入，請改用下面的連結。</p>') +
+    '<p class="sub" style="margin:10px 0">學生用相機掃描，選好自己的名字、輸入登入碼，就會直接進到這個版面。</p>' +
+    '<input class="inp" id="lnk" readonly value="' + esc(url) + '"></div><div class="df">' +
+    (svg ? '<button class="btn" id="qrBig">' + ic('qr') + '放大投影</button>' : '') + '<button class="btn primary" id="lnkCopy">複製連結</button></div>');
   $$('[data-x]', o).forEach(b => b.onclick = closeDialog);
   $('#lnkCopy', o).onclick = async () => {
     const i = $('#lnk', o); i.select();
     try { await navigator.clipboard.writeText(url); toast('已複製'); }
     catch (e) { let ok = false; try { ok = document.execCommand('copy'); } catch (x) {} toast(ok ? '已複製' : '請長按網址自己複製', !ok); }
   };
+  if (svg) $('#qrBig', o).onclick = () => showQrStage(svg, title);
+}
+function showQrStage(svg, title) {
+  const o = dialog('<div class="qrstage-in"><h1>' + esc(title || '莒優留言牆') + '</h1><div class="qrbig">' + svg + '</div><p>拿平板相機掃我，選名字、輸入登入碼</p>' +
+    '<button class="btn" data-x>' + ic('x') + '關閉</button></div>', 'qrstage');
+  const done = () => { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); closeDialog(); };
+  $('[data-x]', o).onclick = done;
+  o.onclick = e => { if (e.target === o) done(); };
+  if (o.requestFullscreen) o.requestFullscreen().catch(() => {});
+}
+
+/* ---------- 老師：一鍵封存／還原 ---------- */
+async function setBoardStatus(id, status) {
+  if (status === '封存' && !(await confirmBox('封存這個版面？', '封存後學生看不到、也進不去。貼文、留言、附件都還在，隨時可以在儀表板下方按「還原」。', '封存'))) return;
+  try {
+    const b = await call('getBoardSettings', { boardId: id });
+    await call('saveBoard', { board: { id: b.id, title: b.title, desc: b.desc, icon: b.icon, layout: b.layout, sectionsText: b.sectionsText,
+      sort: b.sort, theme: b.theme, features: b.features, pass: b.pass, status: status } });
+    toast(status === '封存' ? '已封存，資料都還在' : '已還原，學生看得到了');
+    if (S.view === 'dash') renderDash();
+  } catch (e) { toast(e.message, true); }
 }
 
 function csvText(rows) { return '\ufeff' + rows.map(r => r.map(v => '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n'); }
@@ -628,7 +660,7 @@ async function renderDash() {
       (b.features.needApproval ? '<span class="pill warn">要審核</span>' : '') + (b.features.locked ? '<span class="pill warn">暫停投稿</span>' : '') +
       (!b.features.showName ? '<span class="pill">同學間匿名</span>' : '') + (!b.features.seeOthers ? '<span class="pill">看不到同學</span>' : '') +
       (b.needsPass ? '<span class="pill">' + ic('lock') + '密語</span>' : '');
-    return '<div class="tile" data-theme="' + esc(b.theme) + '"><div class="cover"><span class="emoji">' + esc(b.icon) + '</span>' +
+    return '<div class="tile' + (b.status === '封存' ? ' archived' : '') + '" data-theme="' + esc(b.theme) + '"><div class="cover"><span class="emoji">' + esc(b.icon) + '</span>' +
       (b.pending ? '<span class="pill warn">待審核 ' + b.pending + '</span>' : (b.today ? '<span class="pill ok">今天 +' + b.today + '</span>' : '')) + '</div>' +
       '<div class="tb"><h3>' + esc(b.title) + '</h3><div class="desc">' + esc(b.desc || '（沒有說明）') + '</div>' +
       '<div class="stats"><span>' + ic('board') + '<b>' + b.posts + '</b>貼文</span><span>' + ic('chat') + '<b>' + b.comments + '</b>留言</span><span>' + ic('users') + '<b>' + b.students + '</b>人參與</span></div>' +
@@ -636,8 +668,9 @@ async function renderDash() {
       '<div class="chips">' + feats + '</div>' +
       '<div class="acts"><button class="btn sm primary" data-open="' + esc(b.id) + '">開啟版面</button><span class="sp"></span>' +
       '<button class="btn icon ghost" title="設定" data-edit="' + esc(b.id) + '">' + ic('gear') + '</button>' +
-      '<button class="btn icon ghost" title="學生連結" data-link="' + esc(b.id) + '">' + ic('share') + '</button>' +
-      '<button class="btn icon ghost" title="下載 CSV" data-csv="' + esc(b.id) + '">' + ic('download') + '</button></div></div></div>';
+      '<button class="btn icon ghost" title="QR code／學生連結" data-link="' + esc(b.id) + '">' + ic('qr') + '</button>' +
+      '<button class="btn icon ghost" title="下載 CSV" data-csv="' + esc(b.id) + '">' + ic('download') + '</button>' +
+      (b.status === '封存' ? '<button class="btn sm" data-restore="' + esc(b.id) + '">還原</button>' : '<button class="btn icon ghost" title="封存" data-archive="' + esc(b.id) + '">' + ic('archive') + '</button>') + '</div></div></div>';
   };
   root.innerHTML = '<main><div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1 class="page-title">老師，' + hello + '</h1><p class="sub" style="margin:0">所有版面都在這裡。</p></div>' +
     '<button class="btn" id="dHist">' + ic('search') + '依學生查詢</button><button class="btn primary" id="dNew">' + ic('plus') + '新增版面</button></div>' +
@@ -647,12 +680,14 @@ async function renderDash() {
     '<div class="kpi"><span class="ico warn">' + ic('inbox') + '</span><div><b>' + sum('pending') + '</b><small>等你核准</small></div></div>' +
     '<div class="kpi"><span class="ico grape">' + ic('users') + '</span><div><b>' + r.rosterCount + '</b><small>名單上的學生</small></div></div></div>' +
     '<div class="section-h">開放中（' + open.length + '）</div><div class="tiles">' + (open.length ? open.map(tile).join('') : '<div class="empty" style="grid-column:1/-1"><span class="big">🪄</span>還沒有版面，按「新增版面」開第一個。</div>') + '</div>' +
-    (closed.length ? '<div class="section-h">已封存（' + closed.length + '）</div><div class="tiles">' + closed.map(tile).join('') + '</div>' : '') + '</main>';
+    (closed.length ? '<details class="arch"><summary class="section-h">' + ic('archive') + '已封存（' + closed.length + '）<small>點開可還原</small></summary><div class="tiles">' + closed.map(tile).join('') + '</div></details>' : '') + '</main>';
   $('#dNew').onclick = () => go('edit', '');
   $('#dHist').onclick = () => go('history');
   $$('[data-open]', root).forEach(el => el.onclick = () => go('board', el.dataset.open));
   $$('[data-edit]', root).forEach(el => el.onclick = () => go('edit', el.dataset.edit));
-  $$('[data-link]', root).forEach(el => el.onclick = () => showLink(el.dataset.link));
+  $$('[data-link]', root).forEach(el => el.onclick = () => showLink(el.dataset.link, (r.boards.find(x => x.id === el.dataset.link) || {}).title));
+  $$('[data-archive]', root).forEach(el => el.onclick = () => setBoardStatus(el.dataset.archive, '封存'));
+  $$('[data-restore]', root).forEach(el => el.onclick = () => setBoardStatus(el.dataset.restore, '開放'));
   $$('[data-csv]', root).forEach(el => el.onclick = () => downloadCsv(el.dataset.csv));
 }
 
