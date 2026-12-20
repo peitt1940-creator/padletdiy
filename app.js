@@ -1,0 +1,711 @@
+/* 莒優留言牆 v2 前端（放在 GitHub Pages，資料由 Apps Script 後端提供） */
+(function () {
+'use strict';
+
+const CFG = window.PADLET_CONFIG || {};
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+const root = $('#root');
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const params = new URLSearchParams(location.search);
+const BOOT = { b: (params.get('b') || '').replace(/[^A-Za-z0-9]/g, ''), t: params.get('t') || '' };
+
+const S = {
+  cfg: null, me: store.get('jgp2_me', null), token: store.get('jgp2_token', ''), passes: store.get('jgp2_pass', {}),
+  view: '', boardId: '', data: null, sig: '', pending: null, imgs: {}, loadingImgs: {}, drafts: {}, expanded: {}, poll: null
+};
+
+/* ---------- 圖示 ---------- */
+const ICON = {
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  send: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l3 3.2H6z"/>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M17.9 17.9A10.1 10.1 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5.1-5.9M9.9 4.2A9.1 9.1 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M1 1l22 22"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/>',
+  move: '<path d="M5 9l-3 3 3 3M19 9l3 3-3 3M2 12h20"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+  layout: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  board: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>'
+};
+const ic = n => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>';
+
+/* ---------- 共用 ---------- */
+function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function toast(msg, err) {
+  const t = $('#toast');
+  t.innerHTML = ic(err ? 'alert' : 'check') + '<span>' + esc(msg) + '</span>';
+  t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.className = err ? 'err' : '', err ? 5000 : 2600);
+}
+function parseTime(t) { const m = /^(\d{4})\/(\d\d)\/(\d\d) (\d\d):(\d\d)/.exec(t || ''); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : null; }
+function relTime(t) {
+  const d = parseTime(t); if (!d) return '';
+  const diff = (Date.now() - d.getTime()) / 60000;
+  const hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  if (diff < 1) return '剛剛';
+  if (diff < 60) return Math.floor(diff) + ' 分鐘前';
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  if (d >= today) return '今天 ' + hm;
+  if (d >= new Date(today.getTime() - 86400000)) return '昨天 ' + hm;
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm;
+}
+const AV_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16'];
+function avatar(name, kind, size) {
+  const n = String(name || '?');
+  let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+  const ch = kind === 'anon' ? '?' : n.replace(/[○]/g, '').slice(0, 1) || '?';
+  return '<span class="av' + (size ? ' ' + size : '') + (kind === 'teacher' ? ' teacher' : '') + '" style="background:' + AV_COLORS[h % AV_COLORS.length] + '">' + esc(kind === 'teacher' ? '師' : ch) + '</span>';
+}
+function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
+function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
+function pathOf(u) { try { const x = new URL(u); return decodeURIComponent(x.pathname + x.search).slice(0, 80); } catch (e) { return ''; } }
+function linkCard(u) {
+  if (!safeUrl(u)) return '';
+  return '<a class="linkcard" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><span class="lk">' + ic('link') + '</span><span class="lt"><div class="lh">' + esc(hostOf(u)) + '</div><div class="lp">' + esc(pathOf(u) || u) + '</div></span></a>';
+}
+function loading() { return '<div class="loading"><div class="spin"></div></div>'; }
+function setTheme(t) { document.body.dataset.theme = t || 'ocean'; }
+function setUrl(q) {
+  try { const u = location.pathname + (q ? '?' + q : ''); history.replaceState(null, '', u); } catch (e) {}
+}
+function boardLink(id) { return location.origin + location.pathname + '?b=' + id; }
+
+async function call(action, payload) {
+  if (!CFG.API_URL) throw new Error('後端網址還沒設定。');
+  const req = Object.assign({ action: action, token: S.token || '', student: S.me ? { sid: S.me.sid } : null }, payload || {});
+  let res;
+  try { res = await fetch(CFG.API_URL, { method: 'POST', body: JSON.stringify(req), redirect: 'follow' }); }
+  catch (e) { throw new Error('連線失敗，請檢查網路後再試一次。'); }
+  let r;
+  try { r = await res.json(); } catch (e) { throw new Error('伺服器回應看不懂，請稍後再試。'); }
+  if (!r || !r.ok) throw new Error(r && r.error ? r.error : '伺服器沒有回應，請再試一次。');
+  return r.data;
+}
+
+/* ---------- 對話框 ---------- */
+function dialog(html, cls) {
+  closeDialog();
+  const o = document.createElement('div');
+  o.className = 'overlay' + (cls ? ' ' + cls : '');
+  o.id = 'overlay';
+  o.innerHTML = cls === 'lightbox' ? html : '<div class="dialog" role="dialog" aria-modal="true">' + html + '</div>';
+  o.addEventListener('click', e => { if (e.target === o) closeDialog(); });
+  document.body.appendChild(o);
+  return o;
+}
+function closeDialog() { const o = $('#overlay'); if (o) o.remove(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDialog(); });
+function confirmBox(title, text, okLabel) {
+  return new Promise(resolve => {
+    const o = dialog('<div class="dh"><h2>' + esc(title) + '</h2></div><div class="db"><p style="margin:0;color:var(--ink2)">' + esc(text) + '</p></div>' +
+      '<div class="df"><button class="btn" data-no>取消</button><button class="btn danger solid" data-yes>' + esc(okLabel) + '</button></div>');
+    $('[data-no]', o).onclick = () => { closeDialog(); resolve(false); };
+    $('[data-yes]', o).onclick = () => { closeDialog(); resolve(true); };
+  });
+}
+
+/* ---------- 圖片壓縮 ---------- */
+function shrink(file, max, q) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', q).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('這張圖片讀不出來，換一張試試。')); };
+    img.src = url;
+  });
+}
+async function readImage(file) {
+  if (!file) return null;
+  if (!/^image\//.test(file.type)) throw new Error('只能上傳圖片檔。');
+  return { full: await shrink(file, 1600, 0.82), thumb: await shrink(file, 480, 0.7) };
+}
+
+/* ---------- 頂端列 ---------- */
+function renderMe() {
+  const box = $('#meBox');
+  if (S.token) {
+    box.innerHTML = '<div class="me">' + avatar('老師', 'teacher', 'sm') + '<span>老師模式</span>' +
+      '<button class="btn ghost" data-act="dash">' + ic('board') + '總儀表板</button><button class="btn ghost" data-act="logout" aria-label="老師登出">' + ic('logout') + '</button></div>';
+  } else if (S.me) {
+    box.innerHTML = '<div class="me">' + avatar(S.me.masked, 'student', 'sm') + '<span>' + esc(S.me.cls) + '・' + esc(S.me.masked) + '</span><button class="btn ghost" data-act="switch">換人</button></div>';
+  } else box.innerHTML = '';
+}
+$('#logo').onclick = () => go(S.token ? 'dash' : 'home');
+$('#meBox').addEventListener('click', async e => {
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  if (a.dataset.act === 'dash') go('dash');
+  if (a.dataset.act === 'switch') { S.me = null; store.set('jgp2_me', null); go('home'); }
+  if (a.dataset.act === 'logout') { try { await call('logout'); } catch (err) {} S.token = ''; store.set('jgp2_token', null); toast('已登出'); go('home'); }
+});
+
+/* ---------- 路由 ---------- */
+function go(view, arg) {
+  stopPoll(); closeDialog();
+  S.view = view; renderMe();
+  if (view !== 'board' && view !== 'edit') setTheme('ocean');
+  if (view === 'home') { setUrl(''); return renderHome(); }
+  if (view === 'board') { S.boardId = arg; S.sig = ''; S.data = null; S.pending = null; setUrl('b=' + arg); return loadBoard(true); }
+  if (view === 'dash') { setUrl(''); return renderDash(); }
+  if (view === 'edit') return renderEdit(arg);
+  if (view === 'history') return renderHistory();
+}
+
+/* ---------- 學生：選身分 ---------- */
+function renderHome() {
+  if (!S.me && !S.token) return renderPicker();
+  root.innerHTML = '<main><h1 class="page-title">嗨，' + esc(S.me ? S.me.masked : '老師') + '！</h1><p class="sub">今天想去哪個版面？</p>' +
+    '<div class="tiles" id="blist">' + loading() + '</div><div class="foot"><button data-act="login">老師登入</button></div></main>';
+  $('[data-act=login]', root).onclick = showLogin;
+  call('listBoards').then(list => {
+    if (S.view !== 'home') return;
+    $('#blist').innerHTML = list.length ? list.map(b =>
+      '<div class="tile click" data-theme="' + esc(b.theme) + '" data-b="' + esc(b.id) + '"><div class="cover"><span class="emoji">' + esc(b.icon) + '</span>' +
+      (b.needsPass ? '<span class="pill">' + ic('lock') + '要密語</span>' : '') + '</div><div class="tb"><h3>' + esc(b.title) + '</h3><div class="desc">' + esc(b.desc) + '</div></div></div>'
+    ).join('') : '<div class="empty" style="grid-column:1/-1"><span class="big">🌱</span>老師還沒有開版面喔！</div>';
+    $$('[data-b]', root).forEach(el => el.onclick = () => go('board', el.dataset.b));
+  }).catch(e => { $('#blist').innerHTML = '<div class="empty" style="grid-column:1/-1">' + esc(e.message) + '</div>'; });
+}
+
+function renderPicker() {
+  const classes = S.cfg.classOrder || Object.keys(S.cfg.classes || {});
+  root.innerHTML = '<main><div class="picker"><h1>你是誰？</h1><p class="sub" style="margin:0">先選班級，再按自己的名字。</p>' +
+    (classes.length ? '<div class="cls-row">' + classes.map(c => '<button class="btn" data-cls="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div><div class="names" id="names"></div>'
+      : '<div class="empty"><span class="big">📋</span>學生名單還是空的，請老師先在試算表的「學生名單」分頁填好。</div>') +
+    '</div><div class="foot"><button data-act="login">老師登入</button></div></main>';
+  $('[data-act=login]', root).onclick = showLogin;
+  const pick = cls => {
+    $$('[data-cls]', root).forEach(b => b.classList.toggle('on', b.dataset.cls === cls));
+    $('#names').innerHTML = (S.cfg.classes[cls] || []).map(s =>
+      '<button data-sid="' + esc(s.sid) + '" data-m="' + esc(s.masked) + '">' + avatar(s.masked, 'student', 'lg') + '<span>' + esc(s.masked) + '</span></button>').join('');
+    $$('[data-sid]', root).forEach(b => b.onclick = () => {
+      S.me = { sid: b.dataset.sid, cls: cls, masked: b.dataset.m };
+      store.set('jgp2_me', S.me);
+      toast('嗨！' + S.me.masked);
+      if (BOOT.b) go('board', BOOT.b); else go('home');
+    });
+  };
+  $$('[data-cls]', root).forEach(b => b.onclick = () => pick(b.dataset.cls));
+  if (classes.length === 1) pick(classes[0]);
+}
+
+/* ---------- 老師登入 ---------- */
+function showLogin() {
+  const o = dialog('<div class="dh">' + avatar('老師', 'teacher') + '<h2>老師登入</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div>' +
+    '<div class="db"><input class="inp" type="password" id="pw" placeholder="教師密碼" autocomplete="current-password">' +
+    '<p class="sub" style="margin:8px 0 0;font-size:13px">這台裝置會記住 180 天。共用電腦用完請登出。</p></div>' +
+    '<div class="df"><button class="btn" data-x>取消</button><button class="btn primary" id="pwGo">登入</button></div>');
+  $$('[data-x]', o).forEach(b => b.onclick = closeDialog);
+  const goLogin = async () => {
+    const b = $('#pwGo'); b.disabled = true;
+    try {
+      const r = await call('login', { password: $('#pw').value });
+      S.token = r.token; store.set('jgp2_token', r.token); closeDialog(); toast('登入成功'); go('dash');
+    } catch (e) { toast(e.message, true); b.disabled = false; }
+  };
+  $('#pwGo').onclick = goLogin;
+  $('#pw').addEventListener('keydown', e => { if (e.key === 'Enter') goLogin(); });
+  $('#pw').focus();
+}
+
+/* ---------- 版面 ---------- */
+function stopPoll() { if (S.poll) clearTimeout(S.poll); S.poll = null; }
+function schedulePoll() { stopPoll(); if (S.view === 'board') S.poll = setTimeout(() => { if (document.hidden) schedulePoll(); else loadBoard(false); }, 20000); }
+function busyTyping() {
+  const a = document.activeElement;
+  const draft = Object.keys(S.drafts).some(k => { const d = S.drafts[k]; return d && (d.body || d.link || d.image); });
+  return draft || !!$('#overlay') || (a && root.contains(a) && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName));
+}
+
+async function loadBoard(first) {
+  const id = S.boardId;
+  if (first) root.innerHTML = '<div class="wallpage"><main>' + loading() + '</main></div>';
+  try {
+    const data = await call('getBoard', { boardId: id, pass: S.passes[id] || '' });
+    if (S.view !== 'board' || S.boardId !== id) return;
+    const sig = JSON.stringify(data);
+    if (sig !== S.sig) {
+      if (!first && S.data && busyTyping()) { S.pending = { data: data, sig: sig }; const nb = $('#newBar'); if (nb) nb.classList.remove('hidden'); }
+      else { S.data = data; S.sig = sig; S.pending = null; renderBoard(); }
+    }
+  } catch (e) {
+    if (S.view !== 'board' || S.boardId !== id) return;
+    if (/密語/.test(e.message)) { delete S.passes[id]; store.set('jgp2_pass', S.passes); return askPass(id, first ? '' : e.message); }
+    if (/名單上找不到|登入已過期/.test(e.message)) {
+      if (/登入已過期/.test(e.message)) { S.token = ''; store.set('jgp2_token', null); }
+      else { S.me = null; store.set('jgp2_me', null); }
+      toast(e.message, true); return go('home');
+    }
+    if (first) {
+      root.innerHTML = '<div class="wallpage"><main><div class="empty"><span class="big">🧭</span>' + esc(e.message) + '<div style="margin-top:14px"><button class="btn" id="backHome">' + ic('back') + '回版面列表</button></div></div></main></div>';
+      $('#backHome').onclick = () => go(S.token ? 'dash' : 'home');
+    } else toast(e.message, true);
+  }
+  schedulePoll();
+}
+
+function askPass(id, msg) {
+  const o = dialog('<div class="dh"><h2>' + ic('lock') + ' 這個版面需要密語</h2></div><div class="db">' + (msg ? '<p class="sub" style="margin:0 0 8px">' + esc(msg) + '</p>' : '') +
+    '<input class="inp" id="passIn" placeholder="輸入老師給的密語"></div><div class="df"><button class="btn" data-no>回列表</button><button class="btn primary" data-yes>進入</button></div>');
+  $('[data-no]', o).onclick = () => go('home');
+  const ok = () => { S.passes[id] = $('#passIn').value.trim(); store.set('jgp2_pass', S.passes); closeDialog(); loadBoard(true); };
+  $('[data-yes]', o).onclick = ok;
+  $('#passIn').addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+  $('#passIn').focus();
+}
+
+function canPost() { const d = S.data; return d.teacher || (!d.board.features.locked && d.board.features.studentPost); }
+function layoutName(k) { return ({ wall: '牆面', columns: '分欄', stream: '串流' })[k] || k; }
+
+function renderBoard() {
+  const d = S.data, b = d.board, T = d.teacher;
+  setTheme(b.theme);
+  const nComments = d.posts.reduce((n, p) => n + p.comments.length, 0);
+  let h = '<div class="wallpage" data-theme="' + esc(b.theme) + '"><main>' +
+    '<div id="newBar" class="newbar hidden" data-act="refresh">' + ic('sun') + '有新內容，點這裡更新</div>' +
+    '<div class="bhead"><span class="bemoji">' + esc(b.icon) + '</span><div class="btxt"><h1>' + esc(b.title) + '</h1>' +
+    (b.desc ? '<div class="bdesc">' + esc(b.desc) + '</div>' : '') +
+    '<div class="meta-line"><span>' + ic('layout') + layoutName(b.layout) + '</span><span>' + ic('board') + d.posts.length + ' 則貼文</span><span>' + ic('chat') + nComments + ' 則留言</span>' +
+    (T && b.status === '封存' ? '<span class="pill off">已封存</span>' : '') + '</div></div>' +
+    '<div class="tools">' + (T ? '<button class="btn sm" data-act="link">' + ic('share') + '學生連結</button><button class="btn sm" data-act="csv">' + ic('download') + 'CSV</button><button class="btn sm" data-act="settings">' + ic('gear') + '設定</button>' : '') +
+    '<button class="btn sm" data-act="back">' + ic('back') + (T ? '儀表板' : '版面列表') + '</button></div></div>';
+  if (!T && b.features.locked) h += '<div class="locked-bar">' + ic('lock') + '老師暫停了投稿，現在只能看。</div>';
+  if (b.layout === 'columns') {
+    const secs = b.sections.length ? b.sections : [''];
+    h += '<div class="cols">' + secs.map(s => {
+      const list = d.posts.filter(p => p.section === s || (s === secs[0] && secs.indexOf(p.section) < 0));
+      return '<div class="col"><div class="col-h"><span>' + esc(s || '貼文') + '</span><span class="n">' + list.length + '</span><span class="sp"></span>' +
+        (canPost() ? '<button class="btn icon ghost" data-act="new" data-sec="' + esc(s) + '" aria-label="在這欄新增">' + ic('plus') + '</button>' : '') + '</div>' +
+        (list.length ? list.map(cardHtml).join('') : '<div class="empty" style="padding:24px 6px">還沒有貼文</div>') + '</div>';
+    }).join('') + '</div>';
+  } else if (d.posts.length) {
+    h += '<div class="' + (b.layout === 'stream' ? 'stream' : 'masonry') + '">' + d.posts.map(cardHtml).join('') + '</div>';
+  } else {
+    h += '<div class="empty"><span class="big">' + esc(b.icon) + '</span>還沒有貼文' + (canPost() ? '，按右下角的＋開始吧！' : '') + '</div>';
+  }
+  h += '</main>' + (canPost() && b.layout !== 'columns' ? '<button class="fab" data-act="new" data-sec="" aria-label="新增貼文">' + ic('plus') + '</button>' : '') + '</div>';
+  root.innerHTML = h;
+  loadThumbs();
+}
+
+function statusPills(x) {
+  return (x.status === '待審核' ? '<span class="pill warn">' + ic('clock') + '等老師核准</span>' : '') +
+    (x.status === '隱藏' ? '<span class="pill off">' + ic('eyeoff') + '已隱藏，學生看不到</span>' : '');
+}
+function authorName(a) { return esc(a.name) + (a.kind === 'me' ? '<span class="pill accent" style="margin-left:6px">我</span>' : '') + (a.cls ? ' <span class="tm">' + esc(a.cls) + '</span>' : ''); }
+
+function cardHtml(p) {
+  const d = S.data, f = d.board.features, T = d.teacher;
+  const cls = 'card' + (p.pinned ? ' pinned' : '') + (p.status === '待審核' ? ' pending' : '') + (p.status === '隱藏' ? ' hid' : '');
+  let h = '<article class="' + cls + '" data-post="' + esc(p.id) + '">';
+  if (p.thumb) h += '<img class="media" alt="貼文圖片" data-thumb="' + esc(p.thumb) + '" data-full="' + esc(p.image) + '">';
+  h += '<div class="cbody"><div class="who">' + avatar(p.author.name, p.author.kind) + '<div><div class="nm">' + authorName(p.author) + '</div><div class="tm">' + relTime(p.time) + '</div></div><span class="sp"></span>' +
+    (p.pinned ? '<span class="pill accent">' + ic('pin') + '置頂</span>' : '') + (T ? postMenu(p) : '') + '</div>' +
+    (p.title ? '<h3>' + esc(p.title) + '</h3>' : '') + (p.body ? '<div class="txt">' + esc(p.body) + '</div>' : '') + linkCard(p.link) +
+    ((p.status !== '顯示') ? '<div class="badges">' + statusPills(p) + '</div>' : '') + '</div>';
+  h += '<div class="cfoot">';
+  if (f.allowLike || T) h += '<button class="react' + (p.liked ? ' on' : '') + '" data-act="like" data-id="' + esc(p.id) + '"' + (p.status !== '顯示' ? ' disabled' : '') + '>' + ic('heart') + '<span>' + p.likes + '</span></button>';
+  h += '<span class="react" style="cursor:default">' + ic('chat') + '<span>' + p.comments.length + '</span></span><span class="sp"></span>';
+  if (T && p.status === '待審核') h += '<button class="btn sm primary" data-act="status" data-kind="post" data-id="' + esc(p.id) + '" data-s="顯示">' + ic('check') + '核准</button>';
+  h += '</div>';
+  const canComment = T || (f.studentComment && !f.locked && p.status === '顯示');
+  if (p.comments.length || canComment) {
+    h += '<div class="cmts">';
+    const all = p.comments, open = S.expanded[p.id] || all.length <= 2;
+    if (!open) h += '<button class="more" data-act="expand" data-id="' + esc(p.id) + '">查看全部 ' + all.length + ' 則留言</button>';
+    (open ? all : all.slice(-2)).forEach(c => h += commentHtml(c));
+    if (canComment) h += composerHtml(p.id);
+    h += '</div>';
+  }
+  return h + '</article>';
+}
+
+function postMenu(p) {
+  const secs = S.data.board.layout === 'columns' ? S.data.board.sections : [];
+  return '<div class="menu-wrap"><button class="btn icon ghost" data-act="menu" aria-label="管理這則貼文">' + ic('more') + '</button><div class="menu hidden">' +
+    '<button data-act="pin" data-id="' + esc(p.id) + '" data-v="' + (p.pinned ? '0' : '1') + '">' + ic('pin') + (p.pinned ? '取消置頂' : '置頂') + '</button>' +
+    (p.status === '待審核' ? '<button data-act="status" data-kind="post" data-id="' + esc(p.id) + '" data-s="顯示">' + ic('check') + '核准</button>' : '') +
+    (p.status === '隱藏' ? '<button data-act="status" data-kind="post" data-id="' + esc(p.id) + '" data-s="顯示">' + ic('eye') + '恢復顯示</button>'
+      : '<button data-act="status" data-kind="post" data-id="' + esc(p.id) + '" data-s="隱藏">' + ic('eyeoff') + '先隱藏</button>') +
+    (secs.length > 1 ? '<hr><div class="lbl">移到哪一欄</div>' + secs.filter(s => s !== p.section).map(s => '<button data-act="move" data-id="' + esc(p.id) + '" data-sec="' + esc(s) + '">' + ic('move') + esc(s) + '</button>').join('') : '') +
+    '<hr><button class="danger" data-act="remove" data-kind="post" data-id="' + esc(p.id) + '">' + ic('trash') + '移除貼文和附件</button></div></div>';
+}
+
+function commentHtml(c) {
+  const T = S.data.teacher;
+  const cls = 'cmt' + (c.status === '待審核' ? ' pending' : '') + (c.status === '隱藏' ? ' hid' : '');
+  let tools = '';
+  if (T) {
+    tools = '<div class="tools">' + (c.status === '待審核' ? '<button class="iconbtn" title="核准" data-act="status" data-kind="comment" data-id="' + esc(c.id) + '" data-s="顯示">' + ic('check') + '</button>' : '') +
+      (c.status === '隱藏' ? '<button class="iconbtn" title="恢復顯示" data-act="status" data-kind="comment" data-id="' + esc(c.id) + '" data-s="顯示">' + ic('eye') + '</button>'
+        : '<button class="iconbtn" title="先隱藏" data-act="status" data-kind="comment" data-id="' + esc(c.id) + '" data-s="隱藏">' + ic('eyeoff') + '</button>') +
+      '<button class="iconbtn" title="移除留言和附件" data-act="remove" data-kind="comment" data-id="' + esc(c.id) + '">' + ic('trash') + '</button></div>';
+  }
+  return '<div class="' + cls + '" data-cmt="' + esc(c.id) + '">' + avatar(c.author.name, c.author.kind, 'sm') + '<div class="bub"><div class="ln"><b>' + authorName(c.author) + '</b><span class="tm">' + relTime(c.time) + '</span></div>' +
+    (c.body ? '<div class="txt">' + esc(c.body) + '</div>' : '') +
+    (c.thumb ? '<img class="thumb" alt="留言圖片" data-thumb="' + esc(c.thumb) + '" data-full="' + esc(c.image) + '">' : '') + linkCard(c.link) +
+    (c.status !== '顯示' ? '<div class="badges">' + statusPills(c) + '</div>' : '') + '</div>' + tools + '</div>';
+}
+
+function composerHtml(pid) {
+  const d = S.data, f = d.board.features, T = d.teacher, dr = S.drafts[pid] || {};
+  return '<div class="composer" data-cform="' + esc(pid) + '">' +
+    (dr.image ? '<div class="prev"><img src="data:image/jpeg;base64,' + dr.image.thumb + '" alt="預覽"><button data-act="dropimg" data-id="' + esc(pid) + '" aria-label="拿掉圖片">' + ic('x') + '</button></div>' : '') +
+    '<textarea rows="1" maxlength="300" placeholder="寫留言…" data-field="body">' + esc(dr.body || '') + '</textarea>' +
+    '<input class="cl' + (dr.showLink ? '' : ' hidden') + '" type="url" placeholder="貼上連結 https://…" data-field="link" value="' + esc(dr.link || '') + '">' +
+    '<div class="row">' +
+    ((f.allowImage || T) ? '<label class="iconbtn" title="附圖片">' + ic('image') + '<input type="file" accept="image/*" class="hidden" data-field="image"></label>' : '') +
+    ((f.allowLink || T) ? '<button class="iconbtn" title="附連結" data-act="showlink" data-id="' + esc(pid) + '">' + ic('link') + '</button>' : '') +
+    '<span class="sp"></span><button class="send" data-act="send" data-id="' + esc(pid) + '" aria-label="送出留言">' + ic('send') + '</button></div></div>';
+}
+
+function draft(id) { return (S.drafts[id] = S.drafts[id] || {}); }
+
+async function reloadNow() {
+  try {
+    const data = await call('getBoard', { boardId: S.boardId, pass: S.passes[S.boardId] || '' });
+    if (S.view !== 'board') return;
+    S.data = data; S.sig = JSON.stringify(data); S.pending = null; renderBoard();
+  } catch (e) { toast(e.message, true); }
+}
+async function teacherAct(action, payload, okMsg) {
+  try { await call(action, payload); if (okMsg) toast(okMsg); await reloadNow(); } catch (e) { toast(e.message, true); }
+}
+
+root.addEventListener('click', async e => {
+  if (S.view !== 'board' || !S.data) return;
+  const img = e.target.closest('img[data-thumb]');
+  if (img) return showFull(img.dataset.full || img.dataset.thumb);
+  const a = e.target.closest('[data-act]');
+  if (!e.target.closest('.menu-wrap')) $$('.menu', root).forEach(m => m.classList.add('hidden'));
+  if (!a) return;
+  const act = a.dataset.act, id = a.dataset.id, d = S.data, pass = S.passes[d.board.id] || '';
+  if (act === 'menu') { const m = a.nextElementSibling; const was = m.classList.contains('hidden'); $$('.menu', root).forEach(x => x.classList.add('hidden')); if (was) m.classList.remove('hidden'); return; }
+  if (act === 'refresh' && S.pending) { S.data = S.pending.data; S.sig = S.pending.sig; S.pending = null; return renderBoard(); }
+  if (act === 'back') return go(d.teacher ? 'dash' : 'home');
+  if (act === 'settings') return go('edit', d.board.id);
+  if (act === 'link') return showLink(d.board.id);
+  if (act === 'csv') return downloadCsv(d.board.id);
+  if (act === 'new') return composer(a.dataset.sec || '');
+  if (act === 'expand') { S.expanded[id] = true; return renderBoard(); }
+  if (act === 'showlink') { draft(id).showLink = true; const inp = $('[data-cform="' + id + '"] [data-field=link]', root); inp.classList.remove('hidden'); inp.focus(); return; }
+  if (act === 'dropimg') { draft(id).image = null; return renderBoard(); }
+  if (act === 'like') {
+    a.disabled = true;
+    try { const r = await call('toggleLike', { postId: id, pass: pass }); a.classList.toggle('on', r.liked); $('span', a).textContent = r.likes; S.sig = ''; }
+    catch (err) { toast(err.message, true); }
+    a.disabled = false; return;
+  }
+  if (act === 'pin') return teacherAct('setPin', { postId: id, pinned: a.dataset.v === '1' }, a.dataset.v === '1' ? '已置頂' : '已取消置頂');
+  if (act === 'status') return teacherAct('setStatus', { kind: a.dataset.kind, id: id, status: a.dataset.s }, a.dataset.s === '隱藏' ? '已隱藏，學生看不到' : '已顯示');
+  if (act === 'move') return teacherAct('movePost', { postId: id, section: a.dataset.sec }, '已移到「' + a.dataset.sec + '」');
+  if (act === 'remove') {
+    const isPost = a.dataset.kind === 'post';
+    const ok = await confirmBox(isPost ? '移除這則貼文？' : '移除這則留言？',
+      (isPost ? '貼文和底下所有留言都會從版面上消失，' : '留言會從版面上消失，') + '附件會移到你雲端硬碟的垃圾桶，30 天內可以從垃圾桶救回來。試算表會留一筆「已移除」的紀錄。', '移除');
+    if (ok) return teacherAct('removeItem', { kind: a.dataset.kind, id: id }, '已移除');
+    return;
+  }
+  if (act === 'send') {
+    const form = a.closest('[data-cform]'), dr = draft(id);
+    const body = $('[data-field=body]', form).value, link = $('[data-field=link]', form).value.trim();
+    a.disabled = true;
+    try {
+      const r = await call('addComment', { postId: id, body: body, link: link, image: dr.image || null, pass: pass });
+      delete S.drafts[id]; S.expanded[id] = true;
+      toast(r.pending ? '送出了！老師核准後同學就看得到。' : '留言送出了！');
+      await reloadNow();
+    } catch (err) { toast(err.message, true); a.disabled = false; }
+  }
+});
+root.addEventListener('input', e => {
+  const form = e.target.closest('[data-cform]'); if (!form) return;
+  const f = e.target.dataset.field;
+  if (f === 'body' || f === 'link') draft(form.dataset.cform)[f] = e.target.value;
+  if (e.target.tagName === 'TEXTAREA') { e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; }
+});
+root.addEventListener('change', async e => {
+  const form = e.target.closest('[data-cform]');
+  if (!form || e.target.dataset.field !== 'image') return;
+  try { toast('圖片處理中…'); draft(form.dataset.cform).image = await readImage(e.target.files[0]); renderBoard(); }
+  catch (err) { toast(err.message, true); }
+});
+
+async function loadThumbs() {
+  const want = [];
+  $$('img[data-thumb]', root).forEach(el => {
+    const id = el.dataset.thumb;
+    if (S.imgs[id]) { el.src = S.imgs[id]; el.classList.add('loaded'); }
+    else if (!S.loadingImgs[id] && want.indexOf(id) < 0) want.push(id);
+  });
+  for (let i = 0; i < want.length; i += 12) {
+    const ids = want.slice(i, i + 12);
+    ids.forEach(id => S.loadingImgs[id] = 1);
+    try {
+      const got = await call('getImages', { boardId: S.boardId, ids: ids, pass: S.passes[S.boardId] || '' });
+      Object.keys(got).forEach(id => { if (got[id]) S.imgs[id] = got[id]; });
+    } catch (e) { /* 圖片載不到就留灰底 */ }
+    ids.forEach(id => delete S.loadingImgs[id]);
+    $$('img[data-thumb]', root).forEach(el => { if (S.imgs[el.dataset.thumb]) { el.src = S.imgs[el.dataset.thumb]; el.classList.add('loaded'); } });
+  }
+}
+
+async function showFull(id) {
+  const o = dialog('<button class="btn icon x" aria-label="關閉">' + ic('x') + '</button><div class="spin"></div>', 'lightbox');
+  $('.x', o).onclick = closeDialog;
+  try {
+    if (!S.imgs[id]) { const got = await call('getImages', { boardId: S.boardId, ids: [id], pass: S.passes[S.boardId] || '' }); if (got[id]) S.imgs[id] = got[id]; }
+    if (!S.imgs[id]) throw new Error('這張圖片目前讀不到。');
+    if ($('#overlay') !== o) return;
+    $('.spin', o).outerHTML = '<img src="' + S.imgs[id] + '" alt="原圖">';
+  } catch (e) { closeDialog(); toast(e.message, true); }
+}
+
+function composer(section) {
+  const d = S.data, f = d.board.features, T = d.teacher;
+  const secs = d.board.layout === 'columns' ? d.board.sections : [];
+  let image = null;
+  const o = dialog('<div class="dh"><h2>新增貼文</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
+    (secs.length ? '<div class="field"><label>放在哪一欄</label><div class="seg" id="cpSec">' + secs.map(s => '<button data-s="' + esc(s) + '" class="' + (s === (section || secs[0]) ? 'on' : '') + '">' + esc(s) + '</button>').join('') + '</div></div>' : '') +
+    '<div class="field"><input class="inp" id="cpTitle" maxlength="60" placeholder="標題" style="font-weight:700;font-size:17px"></div>' +
+    '<div class="field"><textarea class="inp" id="cpBody" maxlength="1000" rows="5" placeholder="想說什麼？"></textarea></div>' +
+    ((f.allowImage || T) ? '<div class="field"><label class="drop" id="cpDrop">' + ic('image') + '<span>點這裡選一張圖片（可不選）</span><input type="file" id="cpImg" accept="image/*" class="hidden"></label></div>' : '') +
+    ((f.allowLink || T) ? '<div class="field"><input class="inp" id="cpLink" type="url" placeholder="連結 https://…（可不填）"></div>' : '') +
+    '</div><div class="df"><button class="btn" data-x>取消</button><button class="btn primary" id="cpGo">' + ic('send') + '貼上去</button></div>');
+  $$('[data-x]', o).forEach(b => b.onclick = closeDialog);
+  $$('#cpSec button', o).forEach(b => b.onclick = () => $$('#cpSec button', o).forEach(x => x.classList.toggle('on', x === b)));
+  const fi = $('#cpImg', o);
+  if (fi) fi.onchange = async () => {
+    try { image = await readImage(fi.files[0]); $('#cpDrop span', o).innerHTML = image ? '<img src="data:image/jpeg;base64,' + image.thumb + '" alt="預覽">' : '點這裡選一張圖片（可不選）'; }
+    catch (err) { toast(err.message, true); image = null; }
+  };
+  $('#cpGo', o).onclick = async ev => {
+    const btn = ev.currentTarget; btn.disabled = true;
+    const on = $('#cpSec button.on', o);
+    try {
+      const r = await call('createPost', {
+        boardId: d.board.id, pass: S.passes[d.board.id] || '', section: on ? on.dataset.s : '',
+        title: $('#cpTitle', o).value, body: $('#cpBody', o).value, link: $('#cpLink', o) ? $('#cpLink', o).value.trim() : '', image: image
+      });
+      closeDialog(); toast(r.pending ? '送出了！老師核准後同學就看得到。' : '貼文送出了！'); await reloadNow();
+    } catch (err) { toast(err.message, true); btn.disabled = false; }
+  };
+  $('#cpTitle', o).focus();
+}
+
+function showLink(id) {
+  const url = boardLink(id);
+  const o = dialog('<div class="dh"><h2>學生連結</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db"><p class="sub" style="margin:0 0 10px">學生打開這個連結、選好自己的名字，就會直接進到這個版面。</p>' +
+    '<input class="inp" id="lnk" readonly value="' + esc(url) + '"></div><div class="df"><button class="btn" data-x>關閉</button><button class="btn primary" id="lnkCopy">複製連結</button></div>');
+  $$('[data-x]', o).forEach(b => b.onclick = closeDialog);
+  $('#lnkCopy', o).onclick = async () => {
+    const i = $('#lnk', o); i.select();
+    try { await navigator.clipboard.writeText(url); toast('已複製'); }
+    catch (e) { let ok = false; try { ok = document.execCommand('copy'); } catch (x) {} toast(ok ? '已複製' : '請長按網址自己複製', !ok); }
+  };
+}
+
+function csvText(rows) { return '\ufeff' + rows.map(r => r.map(v => '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n'); }
+function saveFile(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+async function downloadCsv(id) {
+  try { const r = await call('exportBoard', { boardId: id }); saveFile(r.title + '_' + new Date().toISOString().slice(0, 10) + '.csv', csvText(r.rows)); toast('已下載 CSV'); }
+  catch (e) { toast(e.message, true); }
+}
+
+/* ---------- 老師：總儀表板 ---------- */
+const FEAT_SHORT = { studentComment: '留言', studentPost: '學生貼文', allowImage: '圖片', allowLink: '連結', allowLike: '按讚' };
+
+async function renderDash() {
+  if (!S.token) { go('home'); return showLogin(); }
+  root.innerHTML = '<main>' + loading() + '</main>';
+  let r;
+  try { r = await call('dashboard'); } catch (e) {
+    if (/登入已過期/.test(e.message)) { S.token = ''; store.set('jgp2_token', null); renderMe(); toast(e.message, true); go('home'); return showLogin(); }
+    root.innerHTML = '<main><div class="empty">' + esc(e.message) + '</div></main>'; return;
+  }
+  if (S.view !== 'dash') return;
+  const open = r.boards.filter(b => b.status !== '封存'), closed = r.boards.filter(b => b.status === '封存');
+  const sum = k => open.reduce((n, b) => n + b[k], 0);
+  const hr = new Date().getHours();
+  const hello = hr < 11 ? '早安' : hr < 14 ? '午安' : hr < 18 ? '下午好' : '晚安';
+  const tile = b => {
+    const feats = Object.keys(FEAT_SHORT).filter(k => b.features[k]).map(k => '<span class="pill">' + FEAT_SHORT[k] + '</span>').join('') +
+      (b.features.needApproval ? '<span class="pill warn">要審核</span>' : '') + (b.features.locked ? '<span class="pill warn">暫停投稿</span>' : '') +
+      (!b.features.showName ? '<span class="pill">同學間匿名</span>' : '') + (!b.features.seeOthers ? '<span class="pill">看不到同學</span>' : '') +
+      (b.needsPass ? '<span class="pill">' + ic('lock') + '密語</span>' : '');
+    return '<div class="tile" data-theme="' + esc(b.theme) + '"><div class="cover"><span class="emoji">' + esc(b.icon) + '</span>' +
+      (b.pending ? '<span class="pill warn">待審核 ' + b.pending + '</span>' : (b.today ? '<span class="pill ok">今天 +' + b.today + '</span>' : '')) + '</div>' +
+      '<div class="tb"><h3>' + esc(b.title) + '</h3><div class="desc">' + esc(b.desc || '（沒有說明）') + '</div>' +
+      '<div class="stats"><span>' + ic('board') + '<b>' + b.posts + '</b>貼文</span><span>' + ic('chat') + '<b>' + b.comments + '</b>留言</span><span>' + ic('users') + '<b>' + b.students + '</b>人參與</span></div>' +
+      '<div class="tm" style="font-size:12px;color:var(--muted)">' + ic('clock') + ' 最後活動：' + (b.last ? relTime(b.last) : '還沒有') + '・' + layoutName(b.layout) + '</div>' +
+      '<div class="chips">' + feats + '</div>' +
+      '<div class="acts"><button class="btn sm primary" data-open="' + esc(b.id) + '">開啟版面</button><span class="sp"></span>' +
+      '<button class="btn icon ghost" title="設定" data-edit="' + esc(b.id) + '">' + ic('gear') + '</button>' +
+      '<button class="btn icon ghost" title="學生連結" data-link="' + esc(b.id) + '">' + ic('share') + '</button>' +
+      '<button class="btn icon ghost" title="下載 CSV" data-csv="' + esc(b.id) + '">' + ic('download') + '</button></div></div></div>';
+  };
+  root.innerHTML = '<main><div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1 class="page-title">老師，' + hello + '</h1><p class="sub" style="margin:0">所有版面都在這裡。</p></div>' +
+    '<button class="btn" id="dHist">' + ic('search') + '依學生查詢</button><button class="btn primary" id="dNew">' + ic('plus') + '新增版面</button></div>' +
+    (r.rosterCount ? '' : '<div class="notice">' + ic('alert') + '<div>「學生名單」分頁還是空的，學生沒辦法選身分。請先在試算表填好班級和姓名。</div></div>') +
+    '<div class="kpis"><div class="kpi"><span class="ico">' + ic('board') + '</span><div><b>' + open.length + '</b><small>開放中的版面</small></div></div>' +
+    '<div class="kpi"><span class="ico ok">' + ic('sun') + '</span><div><b>' + sum('today') + '</b><small>今天新增</small></div></div>' +
+    '<div class="kpi"><span class="ico warn">' + ic('inbox') + '</span><div><b>' + sum('pending') + '</b><small>等你核准</small></div></div>' +
+    '<div class="kpi"><span class="ico grape">' + ic('users') + '</span><div><b>' + r.rosterCount + '</b><small>名單上的學生</small></div></div></div>' +
+    '<div class="section-h">開放中（' + open.length + '）</div><div class="tiles">' + (open.length ? open.map(tile).join('') : '<div class="empty" style="grid-column:1/-1"><span class="big">🪄</span>還沒有版面，按「新增版面」開第一個。</div>') + '</div>' +
+    (closed.length ? '<div class="section-h">已封存（' + closed.length + '）</div><div class="tiles">' + closed.map(tile).join('') + '</div>' : '') + '</main>';
+  $('#dNew').onclick = () => go('edit', '');
+  $('#dHist').onclick = () => go('history');
+  $$('[data-open]', root).forEach(el => el.onclick = () => go('board', el.dataset.open));
+  $$('[data-edit]', root).forEach(el => el.onclick = () => go('edit', el.dataset.edit));
+  $$('[data-link]', root).forEach(el => el.onclick = () => showLink(el.dataset.link));
+  $$('[data-csv]', root).forEach(el => el.onclick = () => downloadCsv(el.dataset.csv));
+}
+
+/* ---------- 老師：版面設定 ---------- */
+const LAYOUT_PV = {
+  wall: '<i style="flex:1;height:60%"></i><i style="flex:1;height:100%"></i><i style="flex:1;height:75%"></i>',
+  columns: '<i style="flex:1"></i><i style="flex:1"></i><i style="flex:1"></i>',
+  stream: '<i style="width:50%;margin:0 auto;height:100%"></i>'
+};
+async function renderEdit(id) {
+  if (!S.token) { go('home'); return showLogin(); }
+  let b = { id: '', title: '', desc: '', icon: S.cfg.icons[0], layout: 'wall', sectionsText: '', sort: 'new', theme: S.cfg.themes[0], pass: '', status: '開放', features: {} };
+  S.cfg.features.forEach(x => b.features[x.key] = x.def);
+  if (id) {
+    root.innerHTML = '<main>' + loading() + '</main>';
+    try { b = await call('getBoardSettings', { boardId: id }); } catch (e) { root.innerHTML = '<main><div class="empty">' + esc(e.message) + '</div></main>'; return; }
+  }
+  if (S.view !== 'edit') return;
+  setTheme(b.theme);
+  const st = { icon: b.icon, layout: b.layout, theme: b.theme, sort: b.sort, status: b.status };
+  const groups = {};
+  S.cfg.features.forEach(x => (groups[x.group] = groups[x.group] || []).push(x));
+  root.innerHTML = '<main><button class="btn ghost" id="eBack" style="margin-bottom:8px">' + ic('back') + (id ? '回版面' : '回儀表板') + '</button>' +
+    '<h1 class="page-title">' + (id ? '版面設定' : '新增版面') + '</h1><p class="sub">左邊是版面的樣子，右邊勾選學生可以做的事。</p>' +
+    '<div class="settings"><div class="panel">' +
+    '<div class="field"><label for="eTitle">標題</label><input class="inp" id="eTitle" maxlength="60" value="' + esc(b.title) + '" placeholder="例如：橋頭糖廠觀察"></div>' +
+    '<div class="field"><span class="flabel">圖示</span><div class="emojis" id="eIcons">' + S.cfg.icons.map(c => '<button data-v="' + esc(c) + '" class="' + (c === st.icon ? 'on' : '') + '">' + esc(c) + '</button>').join('') + '</div></div>' +
+    '<div class="field"><label for="eDesc">說明</label><textarea class="inp" id="eDesc" maxlength="300" placeholder="學生進版面會先看到這段，可以寫任務指令">' + esc(b.desc) + '</textarea></div>' +
+    '<div class="field"><span class="flabel">排版</span><div class="layouts" id="eLay">' + S.cfg.layouts.map(l => '<button data-v="' + l.key + '" class="' + (l.key === st.layout ? 'on' : '') + '"><div class="pv">' + (LAYOUT_PV[l.key] || '') + '</div><b>' + esc(l.label) + '</b><small>' + esc(l.hint) + '</small></button>').join('') + '</div></div>' +
+    '<div class="field" id="eSecWrap"><label for="eSec">分欄名稱</label><textarea class="inp" id="eSec" placeholder="一行一個，例如：\n觀察\n提問\n我的發現">' + esc(b.sectionsText) + '</textarea></div>' +
+    '<div class="field"><span class="flabel">主題色</span><div class="themes" id="eTheme">' + S.cfg.themes.map(t => '<button data-theme="' + t + '" data-v="' + t + '" class="' + (t === st.theme ? 'on' : '') + '" aria-label="' + t + '"></button>').join('') + '</div></div>' +
+    '<div class="field"><span class="flabel">排序</span><div class="seg" id="eSort"><button data-v="new" class="' + (st.sort === 'new' ? 'on' : '') + '">新的在前</button><button data-v="old" class="' + (st.sort === 'old' ? 'on' : '') + '">舊的在前</button></div></div>' +
+    '</div><div style="display:flex;flex-direction:column;gap:20px">' +
+    Object.keys(groups).map(g => '<div class="panel"><h2>' + esc(g) + '</h2>' + groups[g].map(x =>
+      '<label class="switch-row"><span>' + esc(x.label) + '</span><span class="switch"><input type="checkbox" data-f="' + x.key + '"' + (b.features[x.key] ? ' checked' : '') + '><i></i></span></label>').join('') + '</div>').join('') +
+    '<div class="panel"><h2>' + ic('lock') + '進入與狀態</h2><div class="field"><label for="ePass">進入密語</label><input class="inp" id="ePass" maxlength="30" value="' + esc(b.pass) + '" placeholder="可不填；填了學生要輸入才進得去"></div>' +
+    '<div class="field"><span class="flabel">狀態</span><div class="seg" id="eStatus"><button data-v="開放" class="' + (st.status !== '封存' ? 'on' : '') + '">開放</button><button data-v="封存" class="' + (st.status === '封存' ? 'on' : '') + '">封存</button></div>' +
+    '<div class="hint">封存後學生看不到，資料都還在試算表，隨時可以改回開放。</div></div></div>' +
+    '</div></div><div class="savebar"><button class="btn" id="eCancel">取消</button><button class="btn primary" id="eSave">' + ic('check') + '儲存</button></div></main>';
+  const pickOne = (sel, key, after) => $$(sel + ' button', root).forEach(btn => btn.onclick = () => {
+    st[key] = btn.dataset.v; $$(sel + ' button', root).forEach(x => x.classList.toggle('on', x === btn)); if (after) after();
+  });
+  const secWrap = () => $('#eSecWrap').classList.toggle('hidden', st.layout !== 'columns');
+  pickOne('#eIcons', 'icon'); pickOne('#eLay', 'layout', secWrap); pickOne('#eTheme', 'theme', () => setTheme(st.theme));
+  pickOne('#eSort', 'sort'); pickOne('#eStatus', 'status'); secWrap();
+  const back = () => id ? go('board', id) : go('dash');
+  $('#eBack').onclick = back; $('#eCancel').onclick = back;
+  $('#eSave').onclick = async ev => {
+    const btn = ev.currentTarget; btn.disabled = true;
+    const features = {};
+    $$('[data-f]', root).forEach(c => features[c.dataset.f] = c.checked);
+    try {
+      const r = await call('saveBoard', { board: {
+        id: b.id, title: $('#eTitle').value, desc: $('#eDesc').value, icon: st.icon, layout: st.layout, sectionsText: $('#eSec').value,
+        sort: st.sort, theme: st.theme, features: features, pass: $('#ePass').value, status: st.status
+      } });
+      toast('已儲存'); go('board', r.id);
+    } catch (e) { toast(e.message, true); btn.disabled = false; }
+  };
+}
+
+/* ---------- 老師：依學生查詢 ---------- */
+async function renderHistory() {
+  if (!S.token) { go('home'); return showLogin(); }
+  root.innerHTML = '<main><button class="btn ghost" id="hBack" style="margin-bottom:8px">' + ic('back') + '回儀表板</button><h1 class="page-title">依學生查詢</h1>' +
+    '<p class="sub">跨所有版面，列出一位學生的貼文和留言（含已隱藏、待審核、已移除）。</p><div id="hPick">' + loading() + '</div><div id="hOut" style="margin-top:18px"></div></main>';
+  $('#hBack').onclick = () => go('dash');
+  let roster = [];
+  try { roster = await call('roster'); } catch (e) { $('#hPick').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+  if (S.view !== 'history') return;
+  const classes = [...new Set(roster.map(r => r.cls))];
+  $('#hPick').innerHTML = '<div class="cls-row" style="margin-top:0">' + classes.map(c => '<button class="btn" data-cls="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div><div class="names" id="hNames"></div>';
+  const pick = cls => {
+    $$('#hPick [data-cls]').forEach(b => b.classList.toggle('on', b.dataset.cls === cls));
+    $('#hNames').innerHTML = roster.filter(r => r.cls === cls).map(r => '<button data-sid="' + esc(r.sid) + '">' + avatar(r.name, 'student', 'lg') + '<span>' + esc(r.name) + '</span></button>').join('');
+    $$('#hNames [data-sid]').forEach(b => b.onclick = () => showHistory(b.dataset.sid));
+  };
+  $$('#hPick [data-cls]').forEach(b => b.onclick = () => pick(b.dataset.cls));
+  if (classes.length === 1) pick(classes[0]);
+}
+async function showHistory(sid) {
+  $('#hOut').innerHTML = loading();
+  try {
+    const r = await call('studentHistory', { sid: sid });
+    const st = r.student;
+    const pillOf = s => s === '顯示' ? '' : '<span class="pill ' + (s === '待審核' ? 'warn' : 'off') + '">' + esc(s) + '</span>';
+    $('#hOut').innerHTML = '<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">' + avatar(st.name, 'student', 'lg') + '<div style="flex:1"><b style="font-size:18px">' + esc(st.name) + '</b><div class="sub" style="margin:0">' + esc(st.cls) + '・共 ' + r.items.length + ' 筆</div></div>' +
+      (r.items.length ? '<button class="btn" id="hCsv">' + ic('download') + '下載 CSV</button>' : '') + '</div>' +
+      (r.items.length ? '<div class="timeline">' + r.items.map(i => '<div class="tl"><span class="dot' + (i.kind === '留言' ? ' c' : '') + '"></span><div class="tt"><div class="hd"><span class="pill accent">' + esc(i.kind) + '</span><b style="color:var(--ink)">' + esc(i.board) + '</b><span>' + relTime(i.time) + '</span>' + pillOf(i.status) + '</div>' +
+        (i.title ? '<div style="font-weight:700;margin-top:4px">' + esc(i.title) + '</div>' : '') + (i.body ? '<div class="txt">' + esc(i.body) + '</div>' : '') + linkCard(i.link) +
+        (i.file ? '<div class="hd" style="margin-top:6px">' + ic('file') + esc(i.file) + '</div>' : '') + '</div></div>').join('') + '</div>'
+        : '<div class="empty"><span class="big">🌙</span>這位學生還沒有貼文或留言。</div>');
+    const hc = $('#hCsv');
+    if (hc) hc.onclick = () => saveFile(st.cls + '_' + st.name + '_留言牆紀錄.csv', csvText([['時間', '版面', '類型', '標題', '內容', '連結', '附件檔名', '狀態']].concat(
+      r.items.map(i => [i.time, i.board, i.kind, i.title, i.body, i.link, i.file, i.status]))));
+  } catch (e) { $('#hOut').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+}
+
+/* ---------- 啟動 ---------- */
+async function boot() {
+  setTheme('ocean');
+  if (!CFG.API_URL) {
+    root.innerHTML = '<main><div class="picker" style="text-align:center"><div style="font-size:44px">🛠️</div><h1>留言牆還在準備中</h1><p class="sub">後端網址還沒接上，請老師稍等。</p></div></main>';
+    return;
+  }
+  root.innerHTML = '<main>' + loading() + '</main>';
+  try { S.cfg = await call('init'); } catch (e) { root.innerHTML = '<main><div class="empty"><span class="big">📡</span>' + esc(e.message) + '</div></main>'; return; }
+  if (S.token) { try { await call('checkToken'); } catch (e) { S.token = ''; store.set('jgp2_token', null); } }
+  if (S.me && !(S.cfg.classes[S.me.cls] || []).some(s => s.sid === S.me.sid)) { S.me = null; store.set('jgp2_me', null); }
+  renderMe();
+  if (BOOT.t && !S.token) { go('home'); return showLogin(); }
+  if (BOOT.b && (S.token || S.me)) return go('board', BOOT.b);
+  go(S.token ? 'dash' : 'home');
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'board' && !S.poll) loadBoard(false); });
+window.__padlet = { S: S, go: go, loadBoard: loadBoard };
+boot();
+})();
