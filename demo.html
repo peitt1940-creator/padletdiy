@@ -450,6 +450,36 @@ details.arch > summary small { font-weight: 400; color: var(--muted); font-size:
 .secacts { display: flex; flex-direction: column; gap: 10px; }
 .secacts .btn { justify-content: flex-start; }
 .danger-zone { border: 1px solid rgba(220,53,69,.35); }
+
+/* v2.7 */
+.tpls .tplrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tpls .tplrow button { text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; font: inherit; color: var(--ink); }
+.tpls .tplrow button small { color: var(--muted); font-size: 12px; }
+.tpls .tplrow button.on { border-color: var(--accent, #4f46e5); box-shadow: 0 0 0 2px rgba(79,70,229,.2); }
+.bgprev img { max-width: 100%; max-height: 220px; border-radius: 12px; display: block; margin-bottom: 8px; }
+.tline { display: flex; gap: 18px; overflow-x: auto; align-items: flex-start; padding: 8px 4px 16px; position: relative; scroll-snap-type: x proximity; }
+.tl-item { flex: 0 0 290px; position: relative; scroll-snap-align: start; display: flex; flex-direction: column; }
+.tl-item::before { content: ''; position: absolute; left: -18px; right: 0; top: 40px; height: 3px; background: rgba(31,42,68,.18); }
+.tl-item:first-child::before { left: 50%; }
+.tl-item:last-child::before { right: 50%; }
+.tl-when { text-align: center; font-weight: 700; font-size: 14px; min-height: 22px; margin-bottom: 8px; }
+[data-theme=night] .tl-when { color: var(--wall-ink); }
+.tl-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--accent, #4f46e5); border: 3px solid #fff; margin: 0 auto 12px; position: relative; z-index: 1; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.tl-item .card { margin: 0; }
+.mapbox { position: relative; border-radius: 18px; overflow: hidden; background: rgba(255,255,255,.4); min-height: 160px; margin-bottom: 18px; box-shadow: var(--shadow); }
+.mapbox img { display: block; width: 100%; height: auto; }
+.mapbox.placing { cursor: crosshair; outline: 3px dashed var(--accent, #4f46e5); outline-offset: -3px; }
+.pin { position: absolute; transform: translate(-50%, -100%); min-width: 30px; height: 30px; padding: 0 6px; border-radius: 15px 15px 15px 3px; border: 2px solid #fff; background: #4f46e5; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.pin.pc-red { background: #e5484d; } .pin.pc-orange { background: #f76b15; } .pin.pc-yellow { background: #d9a400; } .pin.pc-green { background: #30a46c; }
+.pin.pc-teal { background: #12a594; } .pin.pc-blue { background: #0090ff; } .pin.pc-purple { background: #8e4ec6; } .pin.pc-pink { background: #d6409f; }
+.maplist { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; align-items: start; }
+.mapitem { position: relative; }
+.mapitem .card { margin: 0; }
+.pnum { position: absolute; left: -6px; top: -6px; z-index: 2; background: #4f46e5; color: #fff; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; border: 2px solid #fff; }
+.card.flash { box-shadow: 0 0 0 4px rgba(79,70,229,.45); transition: box-shadow .3s; }
+.cpmap { position: relative; border-radius: 12px; overflow: hidden; cursor: crosshair; background: rgba(0,0,0,.05); }
+.cpmap img { display: block; width: 100%; height: auto; }
+.cpmap .pin { pointer-events: none; }
 </style>
 </head>
 <body>
@@ -501,6 +531,6 @@ details.arch > summary small { font-weight: 400; color: var(--muted); font-size:
 </script>
 <script src="qrcode.js?v=1"></script>
 <script src="sortable.js?v=1"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
