@@ -440,6 +440,16 @@ details.arch > summary small { font-weight: 400; color: var(--muted); font-size:
   #printArea .pf, #printArea .pfb { font-size: 9.5pt; margin-top: 3pt; }
   #printArea .pc { margin-top: 5pt; padding-top: 4pt; border-top: 1px dashed #bbb; font-size: 9.5pt; }
 }
+
+/* v2.6 */
+.locked-bar { display: flex; align-items: center; gap: 8px; }
+.locked-bar span { flex: 1; }
+.col.addsec { flex: 0 0 200px; display: flex; align-items: center; justify-content: center; min-height: 120px; background: rgba(255,255,255,.22); border-style: dashed; }
+.rowsec .col.addsec { min-height: 0; padding: 14px; }
+.toolrow { display: flex; flex-wrap: wrap; gap: 10px; }
+.secacts { display: flex; flex-direction: column; gap: 10px; }
+.secacts .btn { justify-content: flex-start; }
+.danger-zone { border: 1px solid rgba(220,53,69,.35); }
 </style>
 </head>
 <body>
@@ -453,6 +463,6 @@ details.arch > summary small { font-weight: 400; color: var(--muted); font-size:
 <script src="config.js?v=4"></script>
 <script src="qrcode.js?v=1"></script>
 <script src="sortable.js?v=1"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

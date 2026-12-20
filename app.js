@@ -354,23 +354,22 @@ function renderBoard() {
     '<div class="meta-line"><span>' + ic('layout') + layoutName(b.layout) + '</span><span>' + ic('board') + d.posts.length + ' 則貼文</span><span>' + ic('chat') + nComments + ' 則留言</span>' +
     (T && b.status === '封存' ? '<span class="pill off">已封存</span>' : '') + (T ? schedPill(b) : '') + '</div></div>' +
     '<div class="tools">' + (T ? '<button class="btn sm" data-act="link">' + ic('qr') + 'QR code</button>' +
-      '<button class="btn sm' + (b.features.locked ? ' primary' : '') + '" data-act="lock" data-v="' + (b.features.locked ? '0' : '1') + '">' + ic(b.features.locked ? 'play' : 'pause') + (b.features.locked ? '恢復' : '暫停') + '</button>' +
       '<button class="btn sm" data-act="newcanvas">' + ic('brush') + '開畫布</button>' +
       '<button class="btn sm" data-act="proj">' + ic('screen') + '投影</button>' +
       '<button class="btn sm" data-act="sort">' + ic('move') + '排序</button>' +
-      '<button class="btn sm" data-act="pdf">' + ic('pdf') + 'PDF</button>' +
-      '<button class="btn sm" data-act="csv">' + ic('download') + 'CSV</button><button class="btn sm" data-act="settings">' + ic('gear') + '設定</button>' : '') +
+      '<button class="btn sm" data-act="settings">' + ic('gear') + '設定</button>' : '') +
     '<button class="btn sm" data-act="back">' + ic('back') + (T ? '儀表板' : '版面列表') + '</button></div></div>';
   if (!T && b.features.locked) h += '<div class="locked-bar">' + ic('lock') + (b.closed ? '這個版面已經過了關閉時間，現在只能看。' : '老師暫停了這個版面，現在只能看。') + '</div>';
-  if (T && b.features.locked) h += '<div class="locked-bar">' + ic('pause') + '已暫停：學生只能看，不能發文、留言、畫畫。原本的內容都還在。</div>';
+  if (T && b.features.locked) h += '<div class="locked-bar">' + ic('pause') + '<span>已暫停：學生只能看，不能發文、留言、畫畫。原本的內容都還在。</span><button class="btn sm" data-act="lock" data-v="0">' + ic('play') + '恢復</button></div>';
   if (hasSec(b.layout)) {
     const secs = b.sections.length ? b.sections : [''];
     h += '<div class="' + (b.layout === 'rows' ? 'rowsec' : 'cols') + '">' + secs.map(s => {
       const list = d.posts.filter(p => p.section === s || (s === secs[0] && secs.indexOf(p.section) < 0));
       return '<div class="col"><div class="col-h"><span>' + esc(s || '貼文') + '</span><span class="n">' + list.length + '</span><span class="sp"></span>' +
-        (canPost() ? '<button class="btn icon ghost" data-act="new" data-sec="' + esc(s) + '" aria-label="在這欄新增">' + ic('plus') + '</button>' : '') + '</div>' +
+        (canPost() ? '<button class="btn icon ghost" data-act="new" data-sec="' + esc(s) + '" aria-label="在這欄新增">' + ic('plus') + '</button>' : '') +
+        (T && s ? '<button class="btn icon ghost" data-act="secmenu" data-sec="' + esc(s) + '" aria-label="管理這一' + secWord(b.layout) + '">' + ic('more') + '</button>' : '') + '</div>' +
         '<div class="col-b">' + (list.length ? list.map(cardHtml).join('') : '<div class="empty" style="padding:24px 6px">還沒有貼文</div>') + '</div></div>';
-    }).join('') + '</div>';
+    }).join('') + (T ? '<div class="col addsec"><button class="btn" data-act="secadd">' + ic('plus') + '新增' + secWord(b.layout) + '</button></div>' : '') + '</div>';
   } else if (d.posts.length) {
     h += b.layout === 'stream' ? '<div class="stream">' + d.posts.map(cardHtml).join('') + '</div>' : '<div class="masonry" id="mas">' + d.posts.map(cardHtml).join('') + '</div>';
   } else {
@@ -468,7 +467,8 @@ function postMenu(p) {
 function myMenu(p) {
   return '<div class="menu-wrap"><button class="btn icon ghost" data-act="menu" aria-label="我的貼文">' + ic('more') + '</button><div class="menu hidden">' +
     (p.kind !== 'canvas' ? '<button data-act="edit" data-id="' + esc(p.id) + '">' + ic('edit') + '編輯貼文</button>' : '') +
-    '<div class="lbl">貼文顏色</div>' + swatches(p.color, 'pcolor', p.id) + '</div></div>';
+    '<div class="lbl">貼文顏色</div>' + swatches(p.color, 'pcolor', p.id) +
+    (p.kind !== 'canvas' && S.data.board.features.allowRemoveOwn ? '<hr><button class="danger" data-act="removemine" data-id="' + esc(p.id) + '">' + ic('trash') + '移除我的貼文</button>' : '') + '</div></div>';
 }
 
 function commentHtml(c) {
@@ -525,12 +525,17 @@ root.addEventListener('click', async e => {
   if (act === 'back') return go(d.teacher ? 'dash' : 'home');
   if (act === 'settings') return go('edit', d.board.id);
   if (act === 'link') return showLink(d.board.id, d.board.title);
-  if (act === 'csv') return downloadCsv(d.board.id);
   if (act === 'lock') return teacherAct('setLocked', { boardId: d.board.id, locked: a.dataset.v === '1' }, a.dataset.v === '1' ? '已暫停，學生只能看' : '已恢復，學生可以發文和留言');
   if (act === 'newcanvas') return newCanvases();
   if (act === 'proj') return openProjector();
   if (act === 'sort') return openSorter();
-  if (act === 'pdf') return pdfDialog();
+  if (act === 'secadd') return sectionAdd(d.board);
+  if (act === 'secmenu') return sectionMenu(d.board, a.dataset.sec);
+  if (act === 'removemine') {
+    const ok = await confirmBox('移除你的貼文？', '貼文和底下的留言會從版面上消失，圖片和檔案也一起拿掉。', '移除');
+    if (ok) return teacherAct('removeMyPost', { postId: id, pass: pass }, '已移除');
+    return;
+  }
   if (act === 'edit') { const ep = d.posts.find(x => x.id === id); if (ep) composer(ep.section || '', ep); return; }
   if (act === 'dl') return downloadFile(a.dataset.pid, id, a);
   if (act === 'pcolor') return teacherAct('setPostColor', { postId: id, color: a.dataset.pc, pass: pass }, '已換顏色');
@@ -754,7 +759,7 @@ function composer(section, edit) {
 }
 
 /* ---------- v2.5：匯出 PDF（瀏覽器列印存成 PDF） ---------- */
-function pdfDialog() {
+function pdfDialog(boardId) {
   const o = dialog('<div class="dh"><h2>' + ic('pdf') + ' 匯出 PDF</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div><div class="db">' +
     '<label class="switch-row"><span>放進留言</span><span class="switch"><input type="checkbox" id="pdfCm" checked><i></i></span></label>' +
     '<label class="switch-row"><span>放進圖片</span><span class="switch"><input type="checkbox" id="pdfImg" checked><i></i></span></label>' +
@@ -766,11 +771,16 @@ function pdfDialog() {
     ev.currentTarget.disabled = true;
     const opt = { comments: $('#pdfCm', o).checked, images: $('#pdfImg', o).checked, names: $('#pdfName', o).checked };
     closeDialog();
-    await exportPdf(opt);
+    await exportPdf(opt, boardId);
   };
 }
-async function exportPdf(opt) {
-  const d = S.data, b = d.board;
+async function exportPdf(opt, boardId) {
+  let d = S.data;
+  if (boardId && (!d || d.board.id !== boardId)) {
+    toast('讀取版面中…');
+    try { d = await call('getBoard', { boardId: boardId, pass: S.passes[boardId] || '' }); } catch (e) { return toast(e.message, true); }
+  }
+  const b = d.board;
   const posts = d.posts.filter(p => p.status === '顯示');
   if (!posts.length) return toast('還沒有可以匯出的貼文', true);
   if (opt.images) {
@@ -1306,7 +1316,7 @@ async function renderDash() {
       '<button class="btn icon ghost" title="QR code／學生連結" data-link="' + esc(b.id) + '">' + ic('qr') + '</button>' +
       '<button class="btn icon ghost" title="下載 CSV" data-csv="' + esc(b.id) + '">' + ic('download') + '</button>' +
       '<button class="btn icon ghost" title="複製版面" data-copy="' + esc(b.id) + '">' + ic('copy') + '</button>' +
-      (b.status === '封存' ? '<button class="btn sm" data-restore="' + esc(b.id) + '">還原</button>' : '<button class="btn icon ghost" title="封存" data-archive="' + esc(b.id) + '">' + ic('archive') + '</button>') + '</div></div></div>';
+      (b.status === '封存' ? '<button class="btn icon ghost" title="移除版面" data-rmboard="' + esc(b.id) + '">' + ic('trash') + '</button><button class="btn sm" data-restore="' + esc(b.id) + '">還原</button>' : '<button class="btn icon ghost" title="封存" data-archive="' + esc(b.id) + '">' + ic('archive') + '</button>') + '</div></div></div>';
   };
   root.innerHTML = '<main><div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1 class="page-title">老師，' + hello + '</h1><p class="sub" style="margin:0">所有版面都在這裡。</p></div>' +
     '<button class="btn" id="dHist">' + ic('search') + '依學生查詢</button><button class="btn primary" id="dNew">' + ic('plus') + '新增版面</button></div>' +
@@ -1326,6 +1336,7 @@ async function renderDash() {
   $$('[data-copy]', root).forEach(el => el.onclick = () => copyBoard(el.dataset.copy));
   $$('[data-restore]', root).forEach(el => el.onclick = () => setBoardStatus(el.dataset.restore, '開放'));
   $$('[data-csv]', root).forEach(el => el.onclick = () => downloadCsv(el.dataset.csv));
+  $$('[data-rmboard]', root).forEach(el => el.onclick = () => removeBoard(el.dataset.rmboard, (r.boards.find(x => x.id === el.dataset.rmboard) || {}).title));
 }
 
 /* ---------- 老師：版面設定 ---------- */
@@ -1348,7 +1359,7 @@ async function renderEdit(id) {
   if (S.view !== 'edit') return;
   setTheme(b.theme);
   const aud = audState(b.audience);
-  const st = { icon: b.icon, layout: b.layout, theme: b.theme, sort: b.sort, status: b.status };
+  const st = { icon: b.icon, layout: b.layout, theme: b.theme, sort: b.sort, status: b.status, locked: !!b.features.locked };
   const groups = {};
   S.cfg.features.forEach(x => (groups[x.group] = groups[x.group] || []).push(x));
   root.innerHTML = '<main><button class="btn ghost" id="eBack" style="margin-bottom:8px">' + ic('back') + (id ? '回版面' : '回儀表板') + '</button>' +
@@ -1362,7 +1373,12 @@ async function renderEdit(id) {
     '<div class="field"><span class="flabel">主題色</span><div class="themes" id="eTheme">' + S.cfg.themes.map(t => '<button data-theme="' + t + '" data-v="' + t + '" class="' + (t === st.theme ? 'on' : '') + '" aria-label="' + t + '"></button>').join('') + '</div></div>' +
     '<div class="field"><span class="flabel">排序</span><div class="seg" id="eSort"><button data-v="new" class="' + (st.sort === 'new' ? 'on' : '') + '">新的在前</button><button data-v="old" class="' + (st.sort === 'old' ? 'on' : '') + '">舊的在前</button><button data-v="manual" class="' + (st.sort === 'manual' ? 'on' : '') + '">手動</button></div><div class="hint">選「手動」後，在版面按「排序」拖曳調整。</div></div>' +
     '</div><div style="display:flex;flex-direction:column;gap:20px">' +
-    Object.keys(groups).map(g => '<div class="panel"><h2>' + esc(g) + '</h2>' + groups[g].map(x =>
+    (id ? '<div class="panel"><h2>' + ic('gear') + '版面工具</h2><div class="toolrow">' +
+      '<button class="btn" id="eLock" type="button"></button>' +
+      '<button class="btn" id="eCsv" type="button">' + ic('download') + '下載 CSV</button>' +
+      '<button class="btn" id="ePdf" type="button">' + ic('pdf') + '匯出 PDF</button></div>' +
+      '<div class="hint" id="eLockHint"></div></div>' : '') +
+    Object.keys(groups).map(g => '<div class="panel"><h2>' + esc(g) + '</h2>' + groups[g].filter(x => x.key !== 'locked').map(x =>
       '<label class="switch-row"><span>' + esc(x.label) + '</span><span class="switch"><input type="checkbox" data-f="' + x.key + '"' + (b.features[x.key] ? ' checked' : '') + '><i></i></span></label>').join('') + '</div>').join('') +
     '<div class="panel"><h2>' + ic('lock') + '進入與狀態</h2><div class="field"><label for="ePass">進入密語</label><input class="inp" id="ePass" maxlength="30" value="' + esc(b.pass) + '" placeholder="可不填；填了學生要輸入才進得去"></div>' +
     '<div class="field"><span class="flabel">狀態</span><div class="seg" id="eStatus"><button data-v="開放" class="' + (st.status !== '封存' ? 'on' : '') + '">開放</button><button data-v="封存" class="' + (st.status === '封存' ? 'on' : '') + '">封存</button></div>' +
@@ -1372,6 +1388,8 @@ async function renderEdit(id) {
     '<div class="field"><label for="eClose">關閉時間</label><input class="inp" type="datetime-local" id="eClose" value="' + esc(b.closeAt || '') + '"></div>' +
     '<div class="hint">都可以不填。開放時間前學生進不去；過了關閉時間變成只能看，內容都保留。</div>' +
     '<button class="btn sm ghost" id="eClearTime" type="button">清掉定時</button></div>' +
+    (id ? '<div class="panel danger-zone"><h2>' + ic('trash') + '移除版面</h2><p class="hint" style="margin-top:0">版面會從儀表板和學生首頁消失，誰都打不開。附件資料夾移到你雲端硬碟的垃圾桶，30 天內可以救回；試算表的貼文紀錄會留著。只是暫時不用的話，用上面的「封存」就好。</p>' +
+      '<button class="btn danger solid" id="eRemove" type="button">' + ic('trash') + '移除這個版面</button></div>' : '') +
     '<div class="panel"><h2>' + ic('users') + '開放對象</h2><div class="seg" id="eAud"><button data-v="all">全部學生</button><button data-v="some">指定班級或學生</button></div>' +
     '<div id="eAudPick" style="margin-top:10px"></div><div class="hint" id="eAudHint"></div></div>' +
     '</div></div><div class="savebar"><button class="btn" id="eCancel">取消</button><button class="btn primary" id="eSave">' + ic('check') + '儲存</button></div></main>';
@@ -1384,11 +1402,29 @@ async function renderEdit(id) {
   const back = () => id ? go('board', id) : go('dash');
   $('#eBack').onclick = back; $('#eCancel').onclick = back;
   $('#eClearTime').onclick = () => { $('#eOpen').value = ''; $('#eClose').value = ''; };
+  if (id) {
+    const lockUi = () => {
+      $('#eLock').innerHTML = ic(st.locked ? 'play' : 'pause') + (st.locked ? '恢復投稿' : '暫停投稿');
+      $('#eLock').classList.toggle('primary', st.locked);
+      $('#eLockHint').textContent = st.locked ? '現在暫停中：學生只能看，不能發文、留言、畫畫。' : '暫停後學生只能看，原本的內容都還在。這三顆按了馬上生效，不用按儲存。';
+    };
+    lockUi();
+    $('#eLock').onclick = async ev => {
+      const btn = ev.currentTarget; btn.disabled = true;
+      try { await call('setLocked', { boardId: id, locked: !st.locked }); st.locked = !st.locked; lockUi(); toast(st.locked ? '已暫停，學生只能看' : '已恢復，學生可以發文和留言'); }
+      catch (e) { toast(e.message, true); }
+      btn.disabled = false;
+    };
+    $('#eCsv').onclick = () => downloadCsv(id);
+    $('#ePdf').onclick = () => pdfDialog(id);
+    $('#eRemove').onclick = () => removeBoard(id, b.title);
+  }
   audPicker(roster, aud);
   $('#eSave').onclick = async ev => {
     const btn = ev.currentTarget; btn.disabled = true;
     const features = {};
     $$('[data-f]', root).forEach(c => features[c.dataset.f] = c.checked);
+    features.locked = st.locked;
     try {
       const r = await call('saveBoard', { board: {
         id: b.id, title: $('#eTitle').value, desc: $('#eDesc').value, icon: st.icon, layout: st.layout, sectionsText: $('#eSec').value,
@@ -1453,6 +1489,66 @@ async function boot() {
   if (BOOT.b && (S.token || S.me)) return go('board', BOOT.b);
   go(S.token ? 'dash' : 'home');
 }
+/* ---------- v2.6：移除版面、在版面裡管分欄分列 ---------- */
+function secWord(layout) { return layout === 'rows' ? '列' : '欄'; }
+
+async function removeBoard(id, title) {
+  const ok = await confirmBox('移除「' + (title || '這個版面') + '」？',
+    '版面會從儀表板和學生首頁消失，你和學生都打不開。附件資料夾會移到你雲端硬碟的垃圾桶，30 天內可以救回；試算表的貼文紀錄會留著。', '移除版面');
+  if (!ok) return;
+  try { await call('removeBoard', { boardId: id }); toast('已移除版面'); go('dash'); }
+  catch (e) { toast(e.message, true); }
+}
+
+function askText(title, value, okLabel, hint) {
+  return new Promise(resolve => {
+    const o = dialog('<div class="dh"><h2>' + esc(title) + '</h2></div><div class="db"><input class="inp" id="askIn" maxlength="40" value="' + esc(value || '') + '">' +
+      (hint ? '<p class="hint">' + esc(hint) + '</p>' : '') + '</div>' +
+      '<div class="df"><button class="btn" data-no>取消</button><button class="btn primary" data-yes>' + esc(okLabel) + '</button></div>');
+    const inp = $('#askIn', o);
+    const done = v => { closeDialog(); resolve(v); };
+    $('[data-no]', o).onclick = () => done(null);
+    $('[data-yes]', o).onclick = () => done(inp.value.trim());
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(inp.value.trim()); } });
+    inp.focus();
+  });
+}
+
+async function sectionAdd(b) {
+  const w = secWord(b.layout);
+  const name = await askText('新增一' + w, '', '新增', '例如：觀察、提問、我的發現');
+  if (!name) return;
+  return teacherAct('editSections', { boardId: b.id, op: 'add', name: name }, '已新增「' + name + '」');
+}
+
+function sectionMenu(b, sec) {
+  const w = secWord(b.layout), secs = b.sections, i = secs.indexOf(sec);
+  const before = b.layout === 'rows' ? '往上移' : '往左移', after = b.layout === 'rows' ? '往下移' : '往右移';
+  const o = dialog('<div class="dh"><h2>「' + esc(sec) + '」這一' + w + '</h2><button class="btn icon ghost" data-x aria-label="關閉">' + ic('x') + '</button></div>' +
+    '<div class="db secacts"><button class="btn" data-s="rename">' + ic('edit') + '改名稱</button>' +
+    (i > 0 ? '<button class="btn" data-s="up">' + ic('move') + before + '</button>' : '') +
+    (i < secs.length - 1 ? '<button class="btn" data-s="down">' + ic('move') + after + '</button>' : '') +
+    (secs.length > 1 ? '<button class="btn danger" data-s="remove">' + ic('trash') + '移除這一' + w + '</button>' : '') + '</div>');
+  $$('[data-x]', o).forEach(x => x.onclick = closeDialog);
+  $$('[data-s]', o).forEach(btn => btn.onclick = async () => {
+    const k = btn.dataset.s;
+    closeDialog();
+    if (k === 'rename') {
+      const name = await askText('改名稱', sec, '改好了');
+      if (name && name !== sec) return teacherAct('editSections', { boardId: b.id, op: 'rename', from: sec, name: name }, '已改成「' + name + '」');
+      return;
+    }
+    if (k === 'up' || k === 'down') return teacherAct('editSections', { boardId: b.id, op: 'move', from: sec, dir: k === 'up' ? -1 : 1 }, '已移動');
+    if (k === 'remove') {
+      const to = secs[i === 0 ? 1 : 0];
+      const n = S.data.posts.filter(p => p.section === sec).length;
+      const ok = await confirmBox('移除「' + sec + '」這一' + w + '？', n ? '裡面的 ' + n + ' 則貼文會搬到「' + to + '」，不會不見。' : '這一' + w + '目前沒有貼文。', '移除');
+      if (ok) return teacherAct('editSections', { boardId: b.id, op: 'remove', from: sec }, '已移除「' + sec + '」');
+    }
+  });
+}
+
+
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'board' && !S.poll) loadBoard(false); });
 window.__padlet = { S: S, go: go, loadBoard: loadBoard };
 boot();
