@@ -308,14 +308,41 @@ function renderBoard() {
         (list.length ? list.map(cardHtml).join('') : '<div class="empty" style="padding:24px 6px">還沒有貼文</div>') + '</div>';
     }).join('') + '</div>';
   } else if (d.posts.length) {
-    h += '<div class="' + (b.layout === 'stream' ? 'stream' : 'masonry') + '">' + d.posts.map(cardHtml).join('') + '</div>';
+    h += b.layout === 'stream' ? '<div class="stream">' + d.posts.map(cardHtml).join('') + '</div>' : '<div class="masonry" id="mas">' + d.posts.map(cardHtml).join('') + '</div>';
   } else {
     h += '<div class="empty"><span class="big">' + esc(b.icon) + '</span>還沒有貼文' + (canPost() ? '，按右下角的＋開始吧！' : '') + '</div>';
   }
   h += '</main>' + (canPost() && b.layout !== 'columns' ? '<button class="fab" data-act="new" data-sec="" aria-label="新增貼文">' + ic('plus') + '</button>' : '') + '</div>';
   root.innerHTML = h;
+  layoutMasonry();
   loadThumbs();
 }
+
+/** 牆面：卡片依序放進目前最短的那一欄，新的貼文排在最上面一排 */
+function layoutMasonry() {
+  const box = $('#mas'); if (!box) return;
+  const cards = $$('#mas article.card').sort((x, y) => x.dataset.i - y.dataset.i);
+  const n = Math.max(1, Math.floor((box.clientWidth + 18) / 308)) || 1;
+  cards.forEach(c => box.appendChild(c));
+  $$('#mas .mcol').forEach(c => c.parentNode.removeChild(c));
+  const cols = [];
+  for (let i = 0; i < Math.min(n, Math.max(1, cards.length)); i++) { const c = document.createElement('div'); c.className = 'mcol'; box.appendChild(c); cols.push(c); }
+  cards.forEach((card, i) => {
+    let target = cols[i % cols.length];
+    if (box.clientWidth) target = cols.reduce((a, c) => c.offsetHeight < a.offsetHeight ? c : a, cols[0]);
+    target.appendChild(card);
+  });
+  box.dataset.n = cols.length;
+}
+let resizeT = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => {
+    const box = $('#mas'); if (!box || S.view !== 'board') return;
+    const n = Math.max(1, Math.floor((box.clientWidth + 18) / 308));
+    if (String(Math.min(n, $$('#mas article.card').length)) !== box.dataset.n) layoutMasonry();
+  }, 200);
+});
 
 function statusPills(x) {
   return (x.status === '待審核' ? '<span class="pill warn">' + ic('clock') + '等老師核准</span>' : '') +
@@ -326,7 +353,7 @@ function authorName(a) { return esc(a.name) + (a.kind === 'me' ? '<span class="p
 function cardHtml(p) {
   const d = S.data, f = d.board.features, T = d.teacher;
   const cls = 'card' + (p.pinned ? ' pinned' : '') + (p.status === '待審核' ? ' pending' : '') + (p.status === '隱藏' ? ' hid' : '');
-  let h = '<article class="' + cls + '" data-post="' + esc(p.id) + '">';
+  let h = '<article class="' + cls + '" data-post="' + esc(p.id) + '" data-i="' + S.data.posts.indexOf(p) + '">';
   if (p.thumb) h += '<img class="media" alt="貼文圖片" data-thumb="' + esc(p.thumb) + '" data-full="' + esc(p.image) + '">';
   h += '<div class="cbody"><div class="who">' + avatar(p.author.name, p.author.kind) + '<div><div class="nm">' + authorName(p.author) + '</div><div class="tm">' + relTime(p.time) + '</div></div><span class="sp"></span>' +
     (p.pinned ? '<span class="pill accent">' + ic('pin') + '置頂</span>' : '') + (T ? postMenu(p) : '') + '</div>' +
