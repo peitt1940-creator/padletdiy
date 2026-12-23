@@ -1553,6 +1553,7 @@ async function boot() {
   try { S.cfg = await call('init'); } catch (e) { root.innerHTML = '<main><div class="empty"><span class="big">📡</span>' + esc(e.message) + '</div></main>'; return; }
   if (S.token) { try { await call('checkToken'); } catch (e) { S.token = ''; store.set('jgp2_token', null); } }
   if (S.me && !(S.cfg.classes[S.me.cls] || []).some(s => s.sid === S.me.sid)) { S.me = null; store.set('jgp2_me', null); }
+  if (S.me) { const hit = (S.cfg.classes[S.me.cls] || []).find(s => s.sid === S.me.sid); if (hit && hit.masked !== S.me.masked) { S.me.masked = hit.masked; store.set('jgp2_me', S.me); } }
   renderMe();
   if (BOOT.t && !S.token) { go('home'); return showLogin(); }
   if (BOOT.b && (S.token || S.me)) return go('board', BOOT.b);
