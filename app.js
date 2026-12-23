@@ -534,7 +534,7 @@ root.addEventListener('click', async e => {
   if (!e.target.closest('.menu-wrap')) $$('.menu', root).forEach(m => m.classList.add('hidden'));
   if (!a) return;
   const act = a.dataset.act, id = a.dataset.id, d = S.data, pass = S.passes[d.board.id] || '';
-  if (act === 'menu') { const m = a.nextElementSibling; const was = m.classList.contains('hidden'); $$('.menu', root).forEach(x => x.classList.add('hidden')); if (was) m.classList.remove('hidden'); return; }
+  if (act === 'menu') { const m = a.nextElementSibling; const was = m.classList.contains('hidden'); $$('.menu', root).forEach(x => x.classList.add('hidden')); if (was) { m.classList.remove('hidden'); placeMenu(a, m); } return; }
   if (act === 'refresh' && S.pending) { S.data = S.pending.data; S.sig = S.pending.sig; S.pending = null; return renderBoard(); }
   if (act === 'back') return go(d.teacher ? 'dash' : 'home');
   if (act === 'settings') return go('edit', d.board.id);
@@ -1654,6 +1654,25 @@ async function loadMapImage(b) {
   if (now && S.imgs[key]) now.src = S.imgs[key];
   if (S.placing) { const mb = $('#mapBox'); if (mb) mb.classList.add('placing'); }
 }
+
+
+/* ---------- v2.7.1：貼文選單浮在最上層，太長可以捲動 ---------- */
+function placeMenu(btn, m) {
+  const r = btn.getBoundingClientRect(), vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
+  m.style.position = 'fixed'; m.style.right = 'auto'; m.style.maxHeight = '';
+  const w = m.offsetWidth || 190, h = m.scrollHeight || 0;
+  const below = vh - r.bottom - 12, above = r.top - 12;
+  let top;
+  if (h <= below || below >= above) { top = r.bottom + 4; m.style.maxHeight = Math.max(180, below) + 'px'; }
+  else { const mh = Math.max(180, above); m.style.maxHeight = mh + 'px'; top = Math.max(8, r.top - 4 - Math.min(h, mh)); }
+  m.style.left = Math.max(8, Math.min(r.right - w, vw - w - 8)) + 'px';
+  m.style.top = top + 'px';
+}
+window.addEventListener('scroll', e => {
+  if (e.target && e.target.closest && e.target.closest('.menu')) return;
+  $$('.menu').forEach(x => x.classList.add('hidden'));
+}, true);
+window.addEventListener('resize', () => $$('.menu').forEach(x => x.classList.add('hidden')));
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'board' && !S.poll) loadBoard(false); });
 window.__padlet = { S: S, go: go, loadBoard: loadBoard };

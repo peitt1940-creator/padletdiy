@@ -480,6 +480,11 @@ details.arch > summary small { font-weight: 400; color: var(--muted); font-size:
 .cpmap { position: relative; border-radius: 12px; overflow: hidden; cursor: crosshair; background: rgba(0,0,0,.05); }
 .cpmap img { display: block; width: 100%; height: auto; }
 .cpmap .pin { pointer-events: none; }
+
+/* v2.7.1 */
+.menu { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; z-index: 60; }
+.card.hid { filter: none; }
+.card.hid img { filter: grayscale(.5); }
 </style>
 </head>
 <body>
@@ -531,6 +536,6 @@ details.arch > summary small { font-weight: 400; color: var(--muted); font-size:
 </script>
 <script src="qrcode.js?v=1"></script>
 <script src="sortable.js?v=1"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
